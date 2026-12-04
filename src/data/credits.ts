@@ -58,8 +58,8 @@ export const CREDITS: Credit[] = [
     id: 'dim', short: 'DIM', name: 'Destiny Item Manager (DIM)', by: 'The DIM team', url: 'https://destinyitemmanager.com',
     links: [{ label: 'd2-additional-info', url: 'https://github.com/DestinyItemManager/d2-additional-info' }],
     group: 'game',
-    what: "The watermark-to-season map that tells us which season a weapon is from, and the wishlist file format used by Share and Import.",
-    where: 'Season labels and filters, DIM wishlist export and import.',
+    what: "The watermark-to-season and item-to-season maps that tell us which season a weapon or exotic is from, and the wishlist file format used by Share and Import.",
+    where: 'Season labels and filters, Exodle seasons, DIM wishlist export and import.',
   },
   {
     id: 'clarity', short: 'Clarity', name: 'Clarity', by: 'Clarity team (Hawkmoona, Stardust and contributors)', url: 'https://d2clarity.com',
@@ -179,6 +179,7 @@ export const creditById = (id: string): Credit | undefined => CREDITS.find((c) =
  */
 export const DATA_FILE_CREDITS: Record<string, string[]> = {
   'public/data/weapons.json': ['bungie', 'dim'],
+  'public/data/exodle.json': ['bungie', 'dim'],
   'public/data/perks.json': ['bungie', 'clarity'],
   'src/data/catalystEffects.ts': ['clarity'],
   'public/data/mods.json': ['bungie'],
