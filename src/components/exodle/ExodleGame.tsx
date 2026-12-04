@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { BUNGIE_URL } from '../../lib/bungieUrl';
 import {
   COLUMNS, MAX_GUESSES, cleanSource, compare, dailyAnswer, dayNumber, maskedFlavor, msUntilNextDay,
-  iconFile, searchKey, shareText, type Cell, type ExodleItem, type Verdict,
+  iconFile, searchKey, shareText, type Cell, type ExodleItem, type ExodleSeason, type Verdict,
 } from '../../lib/exodle';
 import { copyText } from '../../lib/clipboard';
 import { Tooltip } from '../ui/Tooltip';
@@ -63,11 +63,14 @@ function AttrIcon({ src, className = 'w-6 h-6' }: { src: string; className?: str
 /** Wide icons (weapon silhouettes) get a wider box so they aren't shrunk to a speck. */
 const WIDE_KEYS = new Set(['type']);
 
-function cellTooltip(c: Cell, label: string): string {
-  const value = c.value === '—' ? 'none (armor)' : c.value === 'Any' ? 'any class (weapon)' : c.value;
-  const how = c.verdict === 'exact' ? 'match' : c.verdict === 'close' ? 'close' : 'no match';
-  const dir = c.direction ? ` · the answer is ${c.direction === 'up' ? 'newer' : 'older'}` : '';
-  return `${label}: ${value} (${how}${dir})`;
+type SeasonMap = Map<number, ExodleSeason>;
+
+/** Hover text: just what the tile shows, e.g. "Any Class", "Solar", "Season of the Lost". */
+function cellTooltip(c: Cell, seasons: SeasonMap): string {
+  if (c.key === 'season') { const n = Number(c.value.slice(1)); return seasons.get(n)?.name ?? `Season ${n}`; }
+  if (c.value === '—') return c.key === 'element' ? 'No Element' : 'No Ammo';
+  if (c.key === 'class' && c.value === 'Any') return 'Any Class';
+  return c.value;
 }
 const GRID = 'grid grid-cols-[2.75rem_repeat(6,minmax(0,1fr))] sm:grid-cols-[minmax(0,2.4fr)_repeat(6,minmax(0,1fr))] gap-1 sm:gap-1.5';
 const HINT_AT = [3, 5]; // guesses needed before each hint unlocks
@@ -86,6 +89,7 @@ function formatCountdown(ms: number) {
 
 export function ExodleGame() {
   const [items, setItems] = useState<ExodleItem[] | null>(null);
+  const [seasons, setSeasons] = useState<SeasonMap>(new Map());
   const [error, setError] = useState(false);
   const [mode, setMode] = useState<Mode>('daily');
   const [pool, setPool] = useState<Pool>('all');
@@ -105,6 +109,10 @@ export function ExodleGame() {
       .then((d: ExodleItem[]) => setItems(d)).catch(() => setError(true));
   }, []);
   useEffect(fetchItems, [fetchItems]);
+  // Season names and icons are a nicety: without them tiles fall back to "S12".
+  useEffect(() => {
+    fetch('/data/exodle-seasons.json').then((r) => (r.ok ? r.json() : [])).then((d: ExodleSeason[]) => setSeasons(new Map(d.map((x) => [x.season, x])))).catch(() => {});
+  }, []);
 
   const byHash = useMemo(() => new Map((items ?? []).map((i) => [i.hash, i])), [items]);
   /** Everything that can be an answer or a guess: Hunter exotics are left out entirely with No Hunters on. */
@@ -254,7 +262,7 @@ export function ExodleGame() {
                 {Array.from({ length: MAX_GUESSES }, (_, i) => {
                   const g = guesses[i];
                   return g ? (
-                    <GuessRow key={g.hash} item={g} cells={rows[i]} animate={i === fresh} />
+                    <GuessRow key={g.hash} item={g} cells={rows[i]} animate={i === fresh} seasons={seasons} />
                   ) : (
                     <div key={`empty-${i}`} className={GRID} aria-hidden="true">
                       <div className="h-14 rounded-lg border border-dashed border-white/10" />
@@ -281,7 +289,7 @@ export function ExodleGame() {
             {over && (
               <motion.div key="result" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: fresh >= 0 ? 0.9 : 0, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
                 className={`mt-6 rounded-2xl border p-5 ${won ? 'border-emerald-400/30 bg-emerald-500/[0.07]' : 'border-white/10 bg-white/[0.03]'}`}>
-                <ResultCard answer={answer} won={won} tries={guesses.length} mode={mode} share={share}
+                <ResultCard answer={answer} seasonName={seasons.get(answer.season)?.name} won={won} tries={guesses.length} mode={mode} share={share}
                   onNext={() => newEndless(pool)} onStats={() => setModal('stats')} />
               </motion.div>
             )}
@@ -302,21 +310,23 @@ export function ExodleGame() {
 
 // ── Rows ─────────────────────────────────────────────────────────────────────
 
-function GuessRow({ item, cells, animate }: { item: ExodleItem; cells: Cell[]; animate: boolean }) {
+function GuessRow({ item, cells, animate, seasons }: { item: ExodleItem; cells: Cell[]; animate: boolean; seasons: SeasonMap }) {
   return (
     <div className={GRID} role="row" aria-label={`${item.name}: ${cells.map((c) => `${c.key} ${c.value} ${c.verdict === 'exact' ? 'correct' : c.verdict === 'close' ? 'close' : 'wrong'}${c.direction ? `, answer is ${c.direction === 'up' ? 'newer' : 'older'}` : ''}`).join('; ')}`}>
-      <motion.div initial={animate ? { opacity: 0, x: -10 } : false} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25 }}
-        className="h-14 flex items-center justify-center sm:justify-start gap-2 px-1 sm:px-1.5 rounded-lg border border-white/10 bg-white/[0.03] min-w-0" title={item.name}>
-        <Icon item={item} />
-        <span className="sr-only sm:not-sr-only text-sm font-semibold text-ink leading-tight line-clamp-2">{item.name}</span>
-      </motion.div>
+      <Tooltip content={item.name}>
+        <motion.div initial={animate ? { opacity: 0, x: -10 } : false} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25 }}
+          className="h-14 flex items-center justify-center sm:justify-start gap-2 px-1 sm:px-1.5 rounded-lg border border-white/10 bg-white/[0.03] min-w-0">
+          <Icon item={item} />
+          <span className="sr-only sm:not-sr-only text-sm font-semibold text-ink leading-tight line-clamp-2">{item.name}</span>
+        </motion.div>
+      </Tooltip>
       {cells.map((c, i) => (
-        <Tooltip key={c.key} content={cellTooltip(c, COLUMNS[i].label)}>
+        <Tooltip key={c.key} content={cellTooltip(c, seasons)}>
           <motion.div style={{ transformPerspective: 600 }} tabIndex={0}
             initial={animate ? { rotateX: -90, opacity: 0 } : false} animate={{ rotateX: 0, opacity: 1 }}
             transition={{ delay: animate ? 0.1 + i * 0.12 : 0, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
             className={`h-14 rounded-lg border flex flex-col items-center justify-center px-0.5 sm:px-1 text-center cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 ${VERDICT_CLASS[c.verdict]}`}>
-            <TileFace cell={c} />
+            <TileFace cell={c} seasons={seasons} />
           </motion.div>
         </Tooltip>
       ))}
@@ -324,12 +334,26 @@ function GuessRow({ item, cells, animate }: { item: ExodleItem; cells: Cell[]; a
   );
 }
 
-function TileFace({ cell: c }: { cell: Cell }) {
+function TileFace({ cell: c, seasons }: { cell: Cell; seasons: SeasonMap }) {
   if (c.key === 'season') {
+    const icon = seasons.get(Number(c.value.slice(1)))?.icon;
+    const arrow = c.direction && <span aria-hidden="true" className="text-xs sm:text-sm leading-none">{c.direction === 'up' ? '▲' : '▼'}</span>;
+    if (!icon) {
+      return (
+        <>
+          <span className="text-xs sm:text-sm font-bold leading-tight">{c.value}</span>
+          {arrow && <span className="mt-0.5">{arrow}</span>}
+        </>
+      );
+    }
+    // The icon names the season; the small number and arrow keep "newer / older" easy to reason about.
     return (
       <>
-        <span className="text-xs sm:text-sm font-bold leading-tight">{c.value}</span>
-        {c.direction && <span aria-hidden="true" className="text-sm leading-none mt-0.5">{c.direction === 'up' ? '▲' : '▼'}</span>}
+        <span className="flex items-center gap-0.5 sm:gap-1">
+          <AttrIcon src={icon} className="w-5 h-5 sm:w-6 sm:h-6" />
+          {arrow}
+        </span>
+        <span className="text-2xs font-bold leading-none mt-1 opacity-80">{c.value}</span>
       </>
     );
   }
@@ -453,8 +477,8 @@ function Hints({ answer, used, guesses, over, onReveal }: { answer: ExodleItem; 
 
 // ── Result ───────────────────────────────────────────────────────────────────
 
-function ResultCard({ answer, won, tries, mode, share, onNext, onStats }: {
-  answer: ExodleItem; won: boolean; tries: number; mode: Mode; share: string; onNext: () => void; onStats: () => void;
+function ResultCard({ answer, seasonName, won, tries, mode, share, onNext, onStats }: {
+  answer: ExodleItem; seasonName?: string; won: boolean; tries: number; mode: Mode; share: string; onNext: () => void; onStats: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const [, tick] = useState(0);
@@ -468,7 +492,7 @@ function ResultCard({ answer, won, tries, mode, share, onNext, onStats }: {
         </p>
         <h2 className="text-2xl font-black text-white mt-0.5">{answer.name}</h2>
         <p className="text-sm text-ink-3 mt-0.5">
-          {answer.kind === 'weapon' ? `${answer.element} ${answer.type} · ${answer.slot} · ${answer.ammo} ammo` : `${answer.class} ${answer.slot}`} · Season {answer.season}
+          {answer.kind === 'weapon' ? `${answer.element} ${answer.type} · ${answer.slot} · ${answer.ammo} ammo` : `${answer.class} ${answer.slot}`} · Season {answer.season}{seasonName && seasonName !== `Season ${answer.season}` ? ` (${seasonName})` : ''}
         </p>
         {answer.flavor && <p className="text-xs italic text-ink-4 mt-2 leading-relaxed">&ldquo;{answer.flavor}&rdquo;</p>}
         {answer.source && <p className="text-xs text-ink-4 mt-1">{cleanSource(answer.source)}</p>}

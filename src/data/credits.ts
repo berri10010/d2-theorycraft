@@ -186,6 +186,7 @@ export const creditById = (id: string): Credit | undefined => CREDITS.find((c) =
 export const DATA_FILE_CREDITS: Record<string, string[]> = {
   'public/data/weapons.json': ['bungie', 'dim'],
   'public/data/exodle.json': ['bungie', 'dim'],
+  'public/data/exodle-seasons.json': ['bungie', 'dim'],
   'public/data/perks.json': ['bungie', 'clarity'],
   'src/data/catalystEffects.ts': ['clarity'],
   'public/data/mods.json': ['bungie'],

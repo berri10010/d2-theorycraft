@@ -15,6 +15,9 @@ export interface ExodleItem {
   flavor: string | null;
 }
 
+/** A season's name and icon (a white mark, used as a mask), from public/data/exodle-seasons.json. */
+export interface ExodleSeason { season: number; name: string; icon: string | null }
+
 export type Verdict = 'exact' | 'close' | 'miss';
 export type ColumnKey = 'class' | 'slot' | 'type' | 'element' | 'ammo' | 'season';
 
