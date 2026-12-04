@@ -5,9 +5,10 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { BUNGIE_URL } from '../../lib/bungieUrl';
 import {
   COLUMNS, MAX_GUESSES, cleanSource, compare, dailyAnswer, dayNumber, maskedFlavor, msUntilNextDay,
-  searchKey, shareText, type Cell, type ExodleItem, type Verdict,
+  iconFile, searchKey, shareText, type Cell, type ExodleItem, type Verdict,
 } from '../../lib/exodle';
 import { copyText } from '../../lib/clipboard';
+import { Tooltip } from '../ui/Tooltip';
 
 // ── Persistence ──────────────────────────────────────────────────────────────
 
@@ -48,9 +49,26 @@ const VERDICT_CLASS: Record<Verdict, string> = {
   close: 'bg-amber-400/90 border-amber-200/60 text-zinc-950',
   miss: 'bg-white/[0.04] border-white/10 text-ink-3',
 };
-const ELEMENT_DOT: Record<string, string> = {
-  Kinetic: 'bg-zinc-300', Arc: 'bg-blue-400', Solar: 'bg-orange-400', Void: 'bg-purple-400', Stasis: 'bg-cyan-400', Strand: 'bg-emerald-400',
+/** Element colour for icons on grey (miss) tiles; on green and yellow tiles icons take the tile's dark text colour. */
+const ELEMENT_TEXT: Record<string, string> = {
+  Kinetic: 'text-zinc-200', Arc: 'text-blue-400', Solar: 'text-orange-400', Void: 'text-purple-400', Stasis: 'text-cyan-400', Strand: 'text-emerald-400',
 };
+
+/** A single-colour icon drawn in the current text colour (the file is used as a mask). */
+function AttrIcon({ src, className = 'w-6 h-6' }: { src: string; className?: string }) {
+  const mask = `url(${src}) center / contain no-repeat`;
+  return <span aria-hidden="true" className={`inline-block shrink-0 bg-current ${className}`} style={{ WebkitMask: mask, mask }} />;
+}
+
+/** Wide icons (weapon silhouettes) get a wider box so they aren't shrunk to a speck. */
+const WIDE_KEYS = new Set(['type']);
+
+function cellTooltip(c: Cell, label: string): string {
+  const value = c.value === '—' ? 'none (armor)' : c.value === 'Any' ? 'any class (weapon)' : c.value;
+  const how = c.verdict === 'exact' ? 'match' : c.verdict === 'close' ? 'close' : 'no match';
+  const dir = c.direction ? ` · the answer is ${c.direction === 'up' ? 'newer' : 'older'}` : '';
+  return `${label}: ${value} (${how}${dir})`;
+}
 const GRID = 'grid grid-cols-[2.75rem_repeat(6,minmax(0,1fr))] sm:grid-cols-[minmax(0,2.4fr)_repeat(6,minmax(0,1fr))] gap-1 sm:gap-1.5';
 const HINT_AT = [3, 5]; // guesses needed before each hint unlocks
 
@@ -225,25 +243,15 @@ export function ExodleGame() {
 
       {items && round && answer && (
         <div key={`${mode}-${round.answer}`} className="tab-in">
-          {/* Guess input */}
-          <div className="mt-6">
-            {over ? null : (
-              <GuessInput items={suggestions} guessed={round.guesses} onGuess={submit} remaining={MAX_GUESSES - guesses.length} />
-            )}
-          </div>
-
-          {/* Hints */}
-          <Hints answer={answer} used={round.hints} guesses={guesses.length} over={over} onReveal={revealHint} />
-
           {/* Board */}
-          <div className="mt-5">
+          <div className="mt-6">
             <div>
               <div className={`${GRID} mb-1.5 text-2xs font-bold uppercase sm:tracking-wider text-ink-4`}>
                 <div className="px-2 hidden sm:block">Exotic</div><div className="sm:hidden" />
                 {COLUMNS.map((c) => <div key={c.key} className="text-center" title={c.help}><span className="sm:hidden">{c.short ?? c.label}</span><span className="hidden sm:inline">{c.label}</span></div>)}
               </div>
               <div className="space-y-1.5">
-                {Array.from({ length: over ? guesses.length : MAX_GUESSES }, (_, i) => {
+                {Array.from({ length: MAX_GUESSES }, (_, i) => {
                   const g = guesses[i];
                   return g ? (
                     <GuessRow key={g.hash} item={g} cells={rows[i]} animate={i === fresh} />
@@ -257,6 +265,16 @@ export function ExodleGame() {
               </div>
             </div>
           </div>
+
+          {/* Guess input, under the board */}
+          {!over && (
+            <div className="mt-4">
+              <GuessInput items={suggestions} guessed={round.guesses} onGuess={submit} remaining={MAX_GUESSES - guesses.length} />
+            </div>
+          )}
+
+          {/* Hints */}
+          <Hints answer={answer} used={round.hints} guesses={guesses.length} over={over} onReveal={revealHint} />
 
           {/* Result */}
           <AnimatePresence>
@@ -293,19 +311,39 @@ function GuessRow({ item, cells, animate }: { item: ExodleItem; cells: Cell[]; a
         <span className="sr-only sm:not-sr-only text-sm font-semibold text-ink leading-tight line-clamp-2">{item.name}</span>
       </motion.div>
       {cells.map((c, i) => (
-        <motion.div key={c.key} style={{ transformPerspective: 600 }}
-          initial={animate ? { rotateX: -90, opacity: 0 } : false} animate={{ rotateX: 0, opacity: 1 }}
-          transition={{ delay: animate ? 0.1 + i * 0.12 : 0, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          className={`h-14 rounded-lg border flex flex-col items-center justify-center px-0.5 sm:px-1 text-center ${VERDICT_CLASS[c.verdict]}`}>
-          <span className="flex items-center gap-1 text-2xs sm:text-xs font-bold leading-tight break-words hyphens-auto">
-            {c.key === 'element' && ELEMENT_DOT[c.value] && <span className={`hidden sm:inline-block w-2 h-2 rounded-full shrink-0 ${ELEMENT_DOT[c.value]} ${c.verdict !== 'miss' ? 'ring-1 ring-black/40' : ''}`} />}
-            {c.value}
-          </span>
-          {c.direction && <span aria-hidden="true" className="text-sm leading-none mt-0.5">{c.direction === 'up' ? '▲' : '▼'}</span>}
-        </motion.div>
+        <Tooltip key={c.key} content={cellTooltip(c, COLUMNS[i].label)}>
+          <motion.div style={{ transformPerspective: 600 }} tabIndex={0}
+            initial={animate ? { rotateX: -90, opacity: 0 } : false} animate={{ rotateX: 0, opacity: 1 }}
+            transition={{ delay: animate ? 0.1 + i * 0.12 : 0, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            className={`h-14 rounded-lg border flex flex-col items-center justify-center px-0.5 sm:px-1 text-center cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 ${VERDICT_CLASS[c.verdict]}`}>
+            <TileFace cell={c} />
+          </motion.div>
+        </Tooltip>
       ))}
     </div>
   );
+}
+
+function TileFace({ cell: c }: { cell: Cell }) {
+  if (c.key === 'season') {
+    return (
+      <>
+        <span className="text-xs sm:text-sm font-bold leading-tight">{c.value}</span>
+        {c.direction && <span aria-hidden="true" className="text-sm leading-none mt-0.5">{c.direction === 'up' ? '▲' : '▼'}</span>}
+      </>
+    );
+  }
+  if (c.key === 'class' && c.value === 'Any') {
+    return (
+      <span className="flex items-center gap-0.5">
+        {['hunter', 'titan', 'warlock'].map((k) => <AttrIcon key={k} src={iconFile(k)!} className="w-3 h-3 sm:w-4 sm:h-4" />)}
+      </span>
+    );
+  }
+  const src = iconFile(c.value);
+  if (!src) return <span className="text-base font-bold leading-none opacity-70">—</span>;
+  const tint = c.key === 'element' && c.verdict === 'miss' ? ELEMENT_TEXT[c.value] ?? '' : '';
+  return <AttrIcon src={src} className={`${WIDE_KEYS.has(c.key) ? 'w-9 h-5 sm:w-11 sm:h-6' : 'w-6 h-6 sm:w-7 sm:h-7'} ${tint}`} />;
 }
 
 // ── Input ────────────────────────────────────────────────────────────────────
@@ -336,7 +374,7 @@ function GuessInput({ items, guessed, onGuess, remaining }: { items: ExodleItem[
     <div className="relative">
       <label htmlFor="exodle-input" className="sr-only">Guess an exotic weapon or armor piece</label>
       <input
-        id="exodle-input" ref={inputRef} value={q} autoComplete="off" spellCheck={false} autoFocus
+        id="exodle-input" ref={inputRef} value={q} autoComplete="off" spellCheck={false}
         role="combobox" aria-expanded={showList} aria-controls="exodle-list" aria-autocomplete="list"
         aria-activedescendant={open && matches[active] ? `exodle-opt-${matches[active].hash}` : undefined}
         placeholder={`Type or browse exotics… (${remaining} ${remaining === 1 ? 'guess' : 'guesses'} left)`}
@@ -355,15 +393,15 @@ function GuessInput({ items, guessed, onGuess, remaining }: { items: ExodleItem[
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => { setOpen((o) => !o); inputRef.current?.focus(); }}
         className="absolute right-1.5 top-1.5 w-9 h-9 rounded-lg flex items-center justify-center text-ink-4 hover:text-ink-2 hover:bg-white/10 transition-colors">
-        <motion.svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" animate={{ rotate: showList ? 180 : 0 }} transition={{ duration: 0.2 }}>
+        <motion.svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" animate={{ rotate: showList ? 0 : 180 }} transition={{ duration: 0.2 }}>
           <path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </motion.svg>
       </button>
       <AnimatePresence>
         {showList && (
           <motion.ul id="exodle-list" ref={listRef} role="listbox"
-            initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15 }}
-            className="absolute z-30 mt-1.5 w-full max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-zinc-950/95 backdrop-blur shadow-2xl p-1">
+            initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.15 }}
+            className="absolute z-30 bottom-full mb-1.5 w-full max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-zinc-950/95 backdrop-blur shadow-2xl p-1">
             {matches.map((m, i) => (
               <li key={m.hash} id={`exodle-opt-${m.hash}`} role="option" aria-selected={i === active}
                 onMouseDown={(e) => { e.preventDefault(); pick(m); }} onMouseEnter={() => setActive(i)}
@@ -480,7 +518,7 @@ function HowToPlay() {
   const swatch = (v: Verdict) => <span className={`inline-block w-4 h-4 rounded border align-[-3px] mr-1.5 ${VERDICT_CLASS[v]}`} />;
   return (
     <div className="space-y-3 text-sm text-ink-2 leading-relaxed">
-      <p>Guess the exotic weapon or armor piece in {MAX_GUESSES} tries. Each guess shows how it compares to the answer:</p>
+      <p>Guess the exotic weapon or armor piece in {MAX_GUESSES} tries. Each guess shows how it compares to the answer, as icons: hover over (or tap) a tile to see what it says.</p>
       <ul className="space-y-1">
         <li>{swatch('exact')}Same value</li>
         <li>{swatch('close')}Close, but not the same</li>
