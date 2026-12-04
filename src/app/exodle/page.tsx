@@ -5,7 +5,7 @@ import { SiteFooter } from '../../components/layout/SiteFooter';
 
 export const metadata: Metadata = {
   title: 'Exodle — guess the Destiny 2 exotic · D2 Theorycraft',
-  description: 'A daily Destiny 2 guessing game: name the exotic weapon or armor in 7 tries, with hints, stats and an endless mode.',
+  description: 'A daily Destiny 2 guessing game: name the exotic weapon or armor in 5 tries, with hints, stats and an endless mode.',
 };
 
 export default function ExodlePage() {

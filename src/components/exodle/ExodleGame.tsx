@@ -34,9 +34,14 @@ function save(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or blocked: play on without saving */ }
 }
 
+/** One bucket per possible winning guess count; stats saved when the limit was higher are trimmed to fit. */
+function fitDist(dist: number[] | undefined): number[] {
+  return Array.from({ length: MAX_GUESSES }, (_, i) => dist?.[i] ?? 0);
+}
+
 function recordResult(mode: Mode, nh: boolean, won: boolean, guesses: number) {
   const s = { ...EMPTY_STATS, ...load<Stats>(KEY.stats(mode, nh)) };
-  s.dist = [...(s.dist ?? EMPTY_STATS.dist)];
+  s.dist = fitDist(s.dist);
   s.played++;
   if (won) { s.wins++; s.streak++; s.maxStreak = Math.max(s.maxStreak, s.streak); s.dist[guesses - 1]++; } else s.streak = 0;
   save(KEY.stats(mode, nh), s);
@@ -73,7 +78,7 @@ function cellTooltip(c: Cell, seasons: SeasonMap): string {
   return c.value;
 }
 const GRID = 'grid grid-cols-[2.75rem_repeat(6,minmax(0,1fr))] sm:grid-cols-[minmax(0,2.4fr)_repeat(6,minmax(0,1fr))] gap-1 sm:gap-1.5';
-const HINT_AT = [3, 5]; // guesses needed before each hint unlocks
+const HINT_AT = [2, 4]; // guesses needed before each hint unlocks
 
 function Icon({ item, size = 'w-10 h-10' }: { item: ExodleItem; size?: string }) {
   return <img src={BUNGIE_URL + item.icon} alt="" loading="lazy" className={`${size} rounded-md border border-white/10 shrink-0 bg-white/5`} />;
@@ -573,6 +578,7 @@ function HowToPlay() {
 
 function StatsView({ mode, noHunters }: { mode: Mode; noHunters: boolean }) {
   const s = { ...EMPTY_STATS, ...load<Stats>(KEY.stats(mode, noHunters)) };
+  s.dist = fitDist(s.dist);
   const max = Math.max(1, ...s.dist);
   const tiles = [
     ['Played', s.played], ['Win %', s.played ? Math.round((s.wins / s.played) * 100) : 0], ['Streak', s.streak], ['Best', s.maxStreak],
