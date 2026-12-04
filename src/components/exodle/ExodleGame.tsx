@@ -337,7 +337,7 @@ function GuessRow({ item, cells, animate, seasons }: { item: ExodleItem; cells: 
 function TileFace({ cell: c, seasons }: { cell: Cell; seasons: SeasonMap }) {
   if (c.key === 'season') {
     const icon = seasons.get(Number(c.value.slice(1)))?.icon;
-    const arrow = c.direction && <span aria-hidden="true" className="text-xs sm:text-sm leading-none">{c.direction === 'up' ? '▲' : '▼'}</span>;
+    const arrow = c.direction && <span aria-hidden="true" className="leading-none">{c.direction === 'up' ? '▲' : '▼'}</span>;
     if (!icon) {
       return (
         <>
@@ -346,14 +346,14 @@ function TileFace({ cell: c, seasons }: { cell: Cell; seasons: SeasonMap }) {
         </>
       );
     }
-    // The icon names the season; the small number and arrow keep "newer / older" easy to reason about.
+    // The icon names the season; the number with its arrow keeps "newer / older" easy to reason about.
     return (
       <>
-        <span className="flex items-center gap-0.5 sm:gap-1">
-          <AttrIcon src={icon} className="w-5 h-5 sm:w-6 sm:h-6" />
+        <AttrIcon src={icon} className="w-5 h-5 sm:w-6 sm:h-6" />
+        <span className="flex items-center gap-0.5 mt-1 text-2xs font-bold leading-none">
+          {c.value}
           {arrow}
         </span>
-        <span className="text-2xs font-bold leading-none mt-1 opacity-80">{c.value}</span>
       </>
     );
   }

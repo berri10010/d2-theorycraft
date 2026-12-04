@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: 'Everyone whose data, formulas and tools D2 Theorycraft is built on.',
 };
 
-const GROUP_ORDER: CreditGroup[] = ['game', 'analysis', 'math', 'built'];
+const GROUP_ORDER: CreditGroup[] = ['game', 'analysis', 'math', 'inspiration', 'built'];
 const linkClass ='underline underline-offset-2 hover:text-amber-400 transition-colors';
 
 export default function CreditsPage() {

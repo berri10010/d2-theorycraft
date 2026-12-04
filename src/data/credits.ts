@@ -4,7 +4,7 @@
  * file is added without crediting where it came from (see DATA_FILE_CREDITS).
  */
 
-export type CreditGroup = 'game' | 'analysis' | 'math' | 'built';
+export type CreditGroup = 'game' | 'analysis' | 'math' | 'inspiration' | 'built';
 
 export interface CreditLink { label: string; url: string }
 
@@ -38,6 +38,10 @@ export const CREDIT_GROUPS: Record<CreditGroup, { title: string; blurb: string }
   math: {
     title: 'Combat math and formulas',
     blurb: 'The numbers behind time to kill, DPS, damage falloff, reload and handling times, and damage buffs.',
+  },
+  inspiration: {
+    title: 'Inspiration',
+    blurb: 'Games and sites that parts of this one are based on.',
   },
   built: {
     title: 'Built with',
@@ -163,6 +167,15 @@ export const CREDITS: Credit[] = [
     group: 'math',
     what: 'Subclass verb and ignition damage estimates, which come from in-game testing by the community rather than any published table.',
     where: 'Subclass panel (labelled as estimates).',
+  },
+
+  // ── Inspiration ──
+  {
+    id: 'astrelion', name: 'Astrelion', url: 'https://astrelion.com/',
+    links: [{ label: 'Exodle', url: 'https://exodle.astrelion.com/' }],
+    group: 'inspiration',
+    what: 'Made the original Exodle, the daily guess-the-exotic game that ours is based on.',
+    where: 'Exodle.',
   },
 
   // ── Built with ──
