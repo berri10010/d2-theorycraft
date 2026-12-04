@@ -143,11 +143,10 @@ export function cleanSource(source: string | null): string | null {
 
 const EMOJI: Record<Verdict, string> = { exact: '🟩', close: '🟨', miss: '⬛' };
 
-export function shareText(opts: { label: string; rows: Cell[][]; won: boolean; hintsUsed: number }): string {
+export function shareText(opts: { label: string; rows: Cell[][]; won: boolean }): string {
   const score = opts.won ? `${opts.rows.length}/${MAX_GUESSES}` : `X/${MAX_GUESSES}`;
-  const hints = opts.hintsUsed > 0 ? ` · ${opts.hintsUsed} hint${opts.hintsUsed > 1 ? 's' : ''}` : '';
   const grid = opts.rows.map((r) => r.map((c) => EMOJI[c.verdict]).join('')).join('\n');
-  return `${opts.label} ${score}${hints}\n${grid}`;
+  return `${opts.label} ${score}\n${grid}`;
 }
 
 /** Case- and punctuation-insensitive search key, so "wishender" finds "Wish-Ender". */
