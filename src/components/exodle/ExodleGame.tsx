@@ -15,7 +15,8 @@ import { Tooltip } from '../ui/Tooltip';
 type Mode = 'daily' | 'endless';
 type Pool = 'all' | 'weapon' | 'armor';
 
-interface Round { answer: string; guesses: string[]; hints: number; pool: Pool; day?: number }
+/** `hints` is only in rounds saved before hints became automatic; it's ignored. */
+interface Round { answer: string; guesses: string[]; hints?: number; pool: Pool; day?: number }
 interface Stats { played: number; wins: number; streak: number; maxStreak: number; dist: number[] }
 
 const EMPTY_STATS: Stats = { played: 0, wins: 0, streak: 0, maxStreak: 0, dist: Array(MAX_GUESSES).fill(0) };
@@ -78,10 +79,9 @@ function cellTooltip(c: Cell, seasons: SeasonMap): string {
   return c.value;
 }
 const GRID = 'grid grid-cols-[2.75rem_repeat(6,minmax(0,1fr))] sm:grid-cols-[minmax(0,2.4fr)_repeat(6,minmax(0,1fr))] gap-1 sm:gap-1.5';
-const HINT_AT = [2, 4]; // guesses needed before each hint unlocks
 
 function Icon({ item, size = 'w-10 h-10' }: { item: ExodleItem; size?: string }) {
-  return <img src={BUNGIE_URL + item.icon} alt="" loading="lazy" className={`${size} rounded-md border border-white/10 shrink-0 bg-white/5`} />;
+  return <img src={BUNGIE_URL + item.icon} alt="" loading="lazy" decoding="async" className={`${size} rounded-md border border-white/10 shrink-0 bg-white/5`} />;
 }
 
 function formatCountdown(ms: number) {
@@ -178,14 +178,9 @@ export function ExodleGame() {
     if (done) recordResult(mode, noHunters, item.hash === answer.hash, next.guesses.length);
   };
 
-  const revealHint = () => {
-    if (!round) return;
-    const next = { ...round, hints: round.hints + 1 };
-    setRound(next); save(KEY.round(mode, noHunters), next);
-  };
 
   const label = `${mode === 'daily' ? `Exodle #${day}` : 'Exodle Endless'}${noHunters ? ' · No Hunters' : ''}`;
-  const share = rows.length ? shareText({ label, rows, won, hintsUsed: round?.hints ?? 0 }) : '';
+  const share = rows.length ? shareText({ label, rows, won }) : '';
   const suggestions = useMemo(() => poolItems(round?.pool ?? 'all'), [poolItems, round?.pool]);
 
   return (
@@ -286,8 +281,8 @@ export function ExodleGame() {
             </div>
           )}
 
-          {/* Hints */}
-          <Hints answer={answer} used={round.hints} guesses={guesses.length} over={over} onReveal={revealHint} />
+          {/* The one hint: flavor text, shown by itself on the last attempt */}
+          <FlavorHint answer={answer} guesses={guesses.length} over={over} />
 
           {/* Result */}
           <AnimatePresence>
@@ -382,7 +377,9 @@ function GuessInput({ items, guessed, onGuess, remaining }: { items: ExodleItem[
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  /** Where the list was scrolled to, so closing it (clicking away) and reopening it lands back in the same place. */
+  const scrollTop = useRef(0);
 
   const matches = useMemo(() => {
     const k = searchKey(q);
@@ -393,10 +390,24 @@ function GuessInput({ items, guessed, onGuess, remaining }: { items: ExodleItem[
     return [...starts, ...contains];
   }, [q, items, guessed]);
 
-  useEffect(() => setActive(0), [q]);
-  useEffect(() => { listRef.current?.children[active]?.scrollIntoView({ block: 'nearest' }); }, [active]);
+  // New search text means a new list: start from the top.
+  useEffect(() => { setActive(0); scrollTop.current = 0; }, [q]);
 
-  const pick = (i: ExodleItem) => { onGuess(i); setQ(''); setOpen(false); inputRef.current?.focus(); };
+  // Keyboard moves keep the highlighted row in view; mouse hover only highlights with CSS, so it never
+  // re-renders the list or yanks the scroll position while the wheel is moving.
+  const moveTo = (i: number) => {
+    setActive(i);
+    (listRef.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  const restoreScroll = useCallback((el: HTMLUListElement | null) => {
+    listRef.current = el;
+    if (el) el.scrollTop = scrollTop.current;
+  }, []);
+
+  const onGuessRef = useRef(onGuess);
+  useEffect(() => { onGuessRef.current = onGuess; }, [onGuess]);
+  // Stable, so the memoised rows don't all re-render whenever the game state changes.
+  const pick = useCallback((i: ExodleItem) => { onGuessRef.current(i); setQ(''); setOpen(false); inputRef.current?.focus(); }, []);
   const showList = open && matches.length > 0;
 
   return (
@@ -411,8 +422,8 @@ function GuessInput({ items, guessed, onGuess, remaining }: { items: ExodleItem[
         onClick={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) setOpen(true); else setActive((a) => Math.min(a + 1, matches.length - 1)); }
-          else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) setOpen(true); else moveTo(Math.min(active + 1, matches.length - 1)); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); moveTo(Math.max(active - 1, 0)); }
           else if (e.key === 'Enter' && matches[active]) { e.preventDefault(); pick(matches[active]); }
           else if (e.key === 'Escape') setOpen(false);
         }}
@@ -428,18 +439,11 @@ function GuessInput({ items, guessed, onGuess, remaining }: { items: ExodleItem[
       </button>
       <AnimatePresence>
         {showList && (
-          <motion.ul id="exodle-list" ref={listRef} role="listbox"
+          // Solid background (no backdrop blur): a blur behind a scrolling list repaints on every frame.
+          <motion.ul id="exodle-list" ref={restoreScroll} role="listbox" onScroll={(e) => { scrollTop.current = e.currentTarget.scrollTop; }}
             initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: 0.15 }}
-            className="absolute z-30 bottom-full mb-1.5 w-full max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-zinc-950/95 backdrop-blur shadow-2xl p-1">
-            {matches.map((m, i) => (
-              <li key={m.hash} id={`exodle-opt-${m.hash}`} role="option" aria-selected={i === active}
-                onMouseDown={(e) => { e.preventDefault(); pick(m); }} onMouseEnter={() => setActive(i)}
-                className={`flex items-center gap-3 px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${i === active ? 'bg-white/10' : ''}`}>
-                <Icon item={m} size="w-8 h-8" />
-                <span className="text-sm font-semibold text-ink">{m.name}</span>
-                <span className="ml-auto text-xs text-ink-4">{m.kind === 'weapon' ? m.type : `${m.class} ${m.slot}`}</span>
-              </li>
-            ))}
+            className="absolute z-30 bottom-full mb-1.5 w-full max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-zinc-950 shadow-2xl p-1">
+            {matches.map((m, i) => <OptionRow key={m.hash} item={m} active={i === active} onPick={pick} />)}
           </motion.ul>
         )}
       </AnimatePresence>
@@ -447,35 +451,39 @@ function GuessInput({ items, guessed, onGuess, remaining }: { items: ExodleItem[
   );
 }
 
+/** One row of the exotic list. Memoised, so moving the highlight re-renders two rows, not all of them. */
+const OptionRow = React.memo(function OptionRow({ item: m, active, onPick }: { item: ExodleItem; active: boolean; onPick: (i: ExodleItem) => void }) {
+  return (
+    <li id={`exodle-opt-${m.hash}`} role="option" aria-selected={active}
+      onMouseDown={(e) => { e.preventDefault(); onPick(m); }}
+      style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 48px' }}
+      className={`flex items-center gap-3 px-2.5 py-2 rounded-lg cursor-pointer hover:bg-white/10 ${active ? 'bg-white/10' : ''}`}>
+      <Icon item={m} size="w-8 h-8" />
+      <span className="text-sm font-semibold text-ink">{m.name}</span>
+      <span className="ml-auto text-xs text-ink-4">{m.kind === 'weapon' ? m.type : `${m.class} ${m.slot}`}</span>
+    </li>
+  );
+});
+
 // ── Hints ────────────────────────────────────────────────────────────────────
 
-function Hints({ answer, used, guesses, over, onReveal }: { answer: ExodleItem; used: number; guesses: number; over: boolean; onReveal: () => void }) {
-  const hints = [
-    { label: 'Source', text: cleanSource(answer.source) ?? 'Unknown source' },
-    { label: 'Flavor text', text: maskedFlavor(answer) ?? 'No flavor text' },
-  ];
+function FlavorHint({ answer, guesses, over }: { answer: ExodleItem; guesses: number; over: boolean }) {
+  const lastTry = guesses >= MAX_GUESSES - 1;
+  if (over) return null; // the result card shows the full flavor text
   return (
-    <div className="mt-3 grid sm:grid-cols-2 gap-2">
-      {hints.map((h, i) => {
-        const shown = used > i || over;
-        const unlocked = guesses >= HINT_AT[i] && used === i;
-        return (
-          <div key={h.label} className="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 min-h-[44px] flex items-center">
-            <AnimatePresence mode="wait" initial={false}>
-              {shown ? (
-                <motion.p key="shown" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-xs text-ink-2 leading-relaxed">
-                  <span className="font-bold text-amber-300/90">{h.label}: </span>{h.text}
-                </motion.p>
-              ) : (
-                <motion.button key="hidden" exit={{ opacity: 0 }} disabled={!unlocked} onClick={onReveal}
-                  className="w-full text-left text-xs font-semibold text-ink-4 enabled:text-amber-300 enabled:hover:text-amber-200 disabled:cursor-not-allowed transition-colors">
-                  {unlocked ? `Reveal hint: ${h.label.toLowerCase()}` : guesses >= HINT_AT[i] ? `Hint: ${h.label.toLowerCase()} (reveal the first hint first)` : `Hint: ${h.label.toLowerCase()} · unlocks after ${HINT_AT[i]} guesses`}
-                </motion.button>
-              )}
-            </AnimatePresence>
-          </div>
-        );
-      })}
+    <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 min-h-[44px] flex items-center">
+      <AnimatePresence mode="wait" initial={false}>
+        {lastTry ? (
+          <motion.p key="shown" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}
+            className="text-xs text-ink-2 leading-relaxed">
+            <span className="font-bold text-amber-300/90">Last try. Flavor text: </span>&ldquo;{maskedFlavor(answer)}&rdquo;
+          </motion.p>
+        ) : (
+          <motion.p key="waiting" exit={{ opacity: 0 }} className="text-xs font-semibold text-ink-4">
+            Hint: the flavor text appears on your last attempt.
+          </motion.p>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -562,7 +570,7 @@ function HowToPlay() {
         melee (sword, glaive), precision (sniper, linear fusion, bow), close range (shotgun, fusion).
       </p>
       <p className="text-xs text-ink-3">
-        Stuck? Two hints unlock as you go: where the exotic drops after {HINT_AT[0]} guesses, and its flavor text after {HINT_AT[1]}. Hints used show up in your shared result.
+        On your last attempt you get one hint: the exotic&apos;s flavor text, with its name blanked out.
       </p>
       <p className="text-xs text-ink-3">
         <span className="font-bold text-ink-2">Daily</span> is the same exotic for everyone, changing at Destiny&apos;s reset (17:00 UTC).{' '}
