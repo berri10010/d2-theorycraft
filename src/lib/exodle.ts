@@ -151,3 +151,13 @@ export function shareText(opts: { label: string; rows: Cell[][]; won: boolean; h
 export function searchKey(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
 }
+
+/**
+ * Icon file in public/exodle-icons for a tile value (class, slot, type, element or ammo). Most are from
+ * destiny-icons (CC0); Strand is Bungie's own. Returns null for "—" (armor has no element or ammo).
+ */
+export function iconFile(value: string): string | null {
+  if (value === '—') return null;
+  if (value === 'Strand') return '/exodle-icons/strand.png';
+  return `/exodle-icons/${value.toLowerCase().replace(/\s+/g, '-')}.svg`;
+}

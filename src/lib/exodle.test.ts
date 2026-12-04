@@ -1,5 +1,7 @@
+import fs from 'fs';
+import path from 'path';
 import { describe, expect, it } from 'vitest';
-import { compare, dailyAnswer, dayNumber, maskedFlavor, msUntilNextDay, searchKey, shareText, type ExodleItem } from './exodle';
+import { compare, dailyAnswer, iconFile, dayNumber, maskedFlavor, msUntilNextDay, searchKey, shareText, type ExodleItem } from './exodle';
 
 const base: ExodleItem = {
   hash: '1', name: 'Ace of Spades', kind: 'weapon', icon: '', slot: 'Kinetic', type: 'Hand Cannon',
@@ -58,5 +60,17 @@ describe('helpers', () => {
   it('shares a score and emoji grid', () => {
     const rows = [compare(item({ type: 'Sidearm' }), base), compare(base, base)];
     expect(shareText({ label: 'Exodle #3', rows, won: true, hintsUsed: 1 })).toBe('Exodle #3 2/7 · 1 hint\n🟩🟩🟨🟩🟩🟩\n🟩🟩🟩🟩🟩🟩');
+  });
+});
+
+describe('tile icons', () => {
+  it('every tile value in the exotic list has an icon file', () => {
+    const items = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'public', 'data', 'exodle.json'), 'utf8')) as ExodleItem[];
+    const values = new Set(['hunter', 'titan', 'warlock']);
+    for (const it of items) for (const c of compare(it, it)) if (c.key !== 'season' && c.value !== 'Any') values.add(c.value);
+    for (const v of values) {
+      const f = iconFile(v);
+      if (f) expect(fs.existsSync(path.join(process.cwd(), 'public', f)), `${v} -> ${f}`).toBe(true);
+    }
   });
 });

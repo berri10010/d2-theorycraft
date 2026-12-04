@@ -62,6 +62,12 @@ export const CREDITS: Credit[] = [
     where: 'Season labels and filters, Exodle seasons, DIM wishlist export and import.',
   },
   {
+    id: 'destiny-icons', name: 'destiny-icons', by: 'justrealmilk', url: 'https://github.com/justrealmilk/destiny-icons',
+    group: 'game',
+    what: 'Single-colour Destiny icons (weapon types, armor slots, ammo, classes, elements), released under CC0.',
+    where: 'Exodle result tiles.',
+  },
+  {
     id: 'clarity', short: 'Clarity', name: 'Clarity', by: 'Clarity team (Hawkmoona, Stardust and contributors)', url: 'https://d2clarity.com',
     links: [{ label: 'Clarity Discord', url: 'https://d2clarity.com/discord' }],
     group: 'game',
