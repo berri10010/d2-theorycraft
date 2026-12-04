@@ -29,7 +29,7 @@ export interface Cell {
   direction?: 'up' | 'down';
 }
 
-export const MAX_GUESSES = 7;
+export const MAX_GUESSES = 5;
 /** A season within this many of the answer counts as close. */
 export const SEASON_CLOSE = 2;
 

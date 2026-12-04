@@ -59,7 +59,7 @@ describe('helpers', () => {
 
   it('shares a score and emoji grid', () => {
     const rows = [compare(item({ type: 'Sidearm' }), base), compare(base, base)];
-    expect(shareText({ label: 'Exodle #3', rows, won: true, hintsUsed: 1 })).toBe('Exodle #3 2/7 · 1 hint\n🟩🟩🟨🟩🟩🟩\n🟩🟩🟩🟩🟩🟩');
+    expect(shareText({ label: 'Exodle #3', rows, won: true, hintsUsed: 1 })).toBe('Exodle #3 2/5 · 1 hint\n🟩🟩🟨🟩🟩🟩\n🟩🟩🟩🟩🟩🟩');
   });
 });
 
