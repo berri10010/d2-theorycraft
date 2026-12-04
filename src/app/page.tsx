@@ -571,6 +571,12 @@ export default function HomePage() {
       {/* Nav */}
       <header className="relative z-10 flex items-center justify-between px-6 py-4 border-b border-white/5">
         <span className="font-bold text-base tracking-tight text-white">D2 Theorycraft</span>
+        <Link
+          href="/exodle"
+          className="text-sm font-semibold px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-ink-2 border border-white/10 transition-colors"
+        >
+          Play Exodle
+        </Link>
       </header>
 
       <main id="main-content">
