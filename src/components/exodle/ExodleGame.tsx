@@ -319,42 +319,51 @@ function GuessInput({ items, guessed, onGuess, remaining }: { items: ExodleItem[
 
   const matches = useMemo(() => {
     const k = searchKey(q);
-    if (!k) return [];
     const left = items.filter((i) => !guessed.includes(i.hash));
+    if (!k) return left; // nothing typed: the whole list, A–Z, to scroll through
     const starts = left.filter((i) => searchKey(i.name).startsWith(k));
     const contains = left.filter((i) => !searchKey(i.name).startsWith(k) && searchKey(i.name).includes(k));
-    return [...starts, ...contains].slice(0, 8);
+    return [...starts, ...contains];
   }, [q, items, guessed]);
 
   useEffect(() => setActive(0), [q]);
   useEffect(() => { listRef.current?.children[active]?.scrollIntoView({ block: 'nearest' }); }, [active]);
 
   const pick = (i: ExodleItem) => { onGuess(i); setQ(''); setOpen(false); inputRef.current?.focus(); };
+  const showList = open && matches.length > 0;
 
   return (
     <div className="relative">
       <label htmlFor="exodle-input" className="sr-only">Guess an exotic weapon or armor piece</label>
       <input
         id="exodle-input" ref={inputRef} value={q} autoComplete="off" spellCheck={false} autoFocus
-        role="combobox" aria-expanded={open && matches.length > 0} aria-controls="exodle-list" aria-autocomplete="list"
+        role="combobox" aria-expanded={showList} aria-controls="exodle-list" aria-autocomplete="list"
         aria-activedescendant={open && matches[active] ? `exodle-opt-${matches[active].hash}` : undefined}
-        placeholder={`Type an exotic… (${remaining} ${remaining === 1 ? 'guess' : 'guesses'} left)`}
+        placeholder={`Type or browse exotics… (${remaining} ${remaining === 1 ? 'guess' : 'guesses'} left)`}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }}
-        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, matches.length - 1)); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) setOpen(true); else setActive((a) => Math.min(a + 1, matches.length - 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
           else if (e.key === 'Enter' && matches[active]) { e.preventDefault(); pick(matches[active]); }
           else if (e.key === 'Escape') setOpen(false);
         }}
-        className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 focus:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-400/20 text-ink placeholder:text-ink-4 transition-colors"
+        className="w-full pl-4 pr-12 py-3 rounded-xl bg-white/5 border border-white/10 focus:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-400/20 text-ink placeholder:text-ink-4 transition-colors"
       />
+      <button type="button" tabIndex={-1} aria-label={showList ? 'Hide the exotic list' : 'Show every exotic'}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => { setOpen((o) => !o); inputRef.current?.focus(); }}
+        className="absolute right-1.5 top-1.5 w-9 h-9 rounded-lg flex items-center justify-center text-ink-4 hover:text-ink-2 hover:bg-white/10 transition-colors">
+        <motion.svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" animate={{ rotate: showList ? 180 : 0 }} transition={{ duration: 0.2 }}>
+          <path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </motion.svg>
+      </button>
       <AnimatePresence>
-        {open && matches.length > 0 && (
+        {showList && (
           <motion.ul id="exodle-list" ref={listRef} role="listbox"
             initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15 }}
-            className="absolute z-30 mt-1.5 w-full max-h-80 overflow-y-auto rounded-xl border border-white/10 bg-zinc-950/95 backdrop-blur shadow-2xl p-1">
+            className="absolute z-30 mt-1.5 w-full max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain rounded-xl border border-white/10 bg-zinc-950/95 backdrop-blur shadow-2xl p-1">
             {matches.map((m, i) => (
               <li key={m.hash} id={`exodle-opt-${m.hash}`} role="option" aria-selected={i === active}
                 onMouseDown={(e) => { e.preventDefault(); pick(m); }} onMouseEnter={() => setActive(i)}
