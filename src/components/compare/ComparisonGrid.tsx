@@ -11,7 +11,7 @@ import { ammoFromStats } from '../../lib/ttkAmmo';
 import { RollScoreBadge } from '../weapon/RollVsMeta';
 import { interpolateStat, adsMultiplier } from '../../lib/math';
 import { calcHandlingTimes } from '../../lib/handlingTimes';
-import { calcReloadTime } from '../../lib/reloadTimes';
+import { calcReloadTime, reloadsShellByShell } from '../../lib/reloadTimes';
 import { calcBowPerfectDraw } from '../../lib/bowDrawWindow';
 
 // ─── Stat keys shown in the comparison card ────────────────────────────────────
@@ -296,7 +296,11 @@ function SnapshotCard({
       {/* ── Timing row (reload + weapon-type specific) ───────────────────── */}
       {(() => {
         const chips: { label: string; value: string }[] = [];
-        if (reloadMs != null)    chips.push({ label: 'Reload',  value: `${(reloadMs / 1000).toFixed(2)}s` });
+        if (reloadMs != null)    chips.push({
+          // Shotguns load shell by shell; the formula's time is for one shell.
+          label: reloadsShellByShell(snapshot.weapon.itemTypeDisplayName, snapshot.weapon.baseName ?? snapshot.weapon.name) ? 'Reload/shell' : 'Reload',
+          value: `${(reloadMs / 1000).toFixed(2)}s`,
+        });
         if (chargeTimeMs > 0)    chips.push({ label: 'Charge',  value: `${(chargeTimeMs / 1000).toFixed(2)}s` });
         if (bowPerfectMs != null) chips.push({ label: 'Perfect', value: `${(bowPerfectMs / 1000).toFixed(2)}s` });
         if (chips.length === 0) return null;

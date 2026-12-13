@@ -62,3 +62,34 @@ export function calcReloadTime(
 
   return Math.round(solveQuad(coeff, reloadStat, MAX_RELOAD_STAT[key] ?? 100) * 1000);
 }
+
+/**
+ * Shotguns load one shell per reload step, so for them the formula above gives the time for a
+ * single shell (0.47 s at 100 Reload, 1.25 s at 0), not for a whole magazine. Lord of Wolves
+ * is the exception: it swaps a whole magazine.
+ */
+const MAGAZINE_FED_SHOTGUNS = new Set(['Lord of Wolves']);
+
+/** True when calcReloadTime gives the time for one shell rather than a whole magazine. */
+export function reloadsShellByShell(itemTypeDisplayName: string, weaponName?: string | null): boolean {
+  return itemTypeDisplayName === 'Shotgun' && !(weaponName && MAGAZINE_FED_SHOTGUNS.has(weaponName));
+}
+
+/**
+ * Time to refill an empty magazine, in milliseconds, or null if the weapon type has no formula.
+ * Shell-by-shell weapons take one shell's time per round of magazine; everything else is one reload.
+ * The start and end of a shell-by-shell reload are not modelled (no sourced number for them).
+ */
+export function calcFullReloadTime(
+  itemTypeDisplayName: string,
+  ammoType: number,
+  reloadStat: number,
+  magSize: number,
+  weaponName?: string | null,
+): number | null {
+  const perReload = calcReloadTime(itemTypeDisplayName, ammoType, reloadStat);
+  if (perReload === null) return null;
+  return reloadsShellByShell(itemTypeDisplayName, weaponName)
+    ? perReload * Math.max(1, Math.round(magSize))
+    : perReload;
+}
