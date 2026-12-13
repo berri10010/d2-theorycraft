@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { Weapon, StatMap, GameMode, WeaponGroup, Perk, PerkColumn } from '../types/weapon';
 import { BUFF_DATABASE, resolveBuffMultiplier, resolveBuffEffects } from '../lib/buffDatabase';
+import { perkUsesEnhanced } from '../lib/enhancedPerk';
 import { EXOTIC_ARMOR, ExoticClassType } from '../data/exoticArmor';
 import { getCurves } from '../lib/archetypes';
 import type { Difficulty } from '../lib/plDelta';
@@ -284,6 +285,23 @@ function resolveBasePerk(column: PerkColumn | undefined, hash: string): Perk | n
   const direct = column.perks.find((p) => p.hash === hash);
   if (direct) return direct;
   return column.perks.find((p) => p.enhancedVersion?.hash === hash) ?? null;
+}
+
+/**
+ * Buff keys of selected perks whose effect is on and which act as their Enhanced version, so the buff uses
+ * its Enhanced value (Enhanced Surrounded +47%, base +40%). Same rule as the stat calculation.
+ */
+function enhancedEffectBuffKeys(
+  s: Pick<WeaponState, 'activeWeapon' | 'selectedPerks' | 'activeEffects' | 'isCrafted' | 'isEnhanced'>,
+): Set<string> {
+  const keys = new Set<string>();
+  if (!s.activeWeapon) return keys;
+  for (const [columnName, perkHash] of Object.entries(s.selectedPerks)) {
+    if ((s.activeEffects[perkHash] ?? 0) === 0) continue;
+    const basePerk = resolveBasePerk(s.activeWeapon.perkSockets.find((c) => c.name === columnName), perkHash);
+    if (basePerk?.buffKey && perkUsesEnhanced(s.activeWeapon, basePerk, perkHash, s.isCrafted, s.isEnhanced)) keys.add(basePerk.buffKey);
+  }
+  return keys;
 }
 
 /**
@@ -575,11 +593,8 @@ export const useWeaponStore = create<WeaponState>()(
 
           // For S27+ tiered legendaries, enhanced stats come only from the explicitly
           // selected enhanced hash — the global crafted/enhanced flag does not apply.
-          const isTiered = (activeWeapon.seasonNumber ?? 0) >= 27 && activeWeapon.rarity !== 'Exotic';
-          const isUsingEnhanced = !isTiered && (isCrafted || isEnhanced);
-          const perk = perkHash === basePerk.enhancedVersion?.hash
-            ? basePerk.enhancedVersion
-            : (isUsingEnhanced && basePerk.enhancedVersion ? basePerk.enhancedVersion : basePerk);
+          const usesEnhanced = perkUsesEnhanced(activeWeapon, basePerk, perkHash, isCrafted, isEnhanced);
+          const perk = usesEnhanced && basePerk.enhancedVersion ? basePerk.enhancedVersion : basePerk;
 
           const isEffectActive = (activeEffects[perkHash] ?? 0) > 0;
 
@@ -695,8 +710,9 @@ export const useWeaponStore = create<WeaponState>()(
         for (const hash of activeBuffs) {
           if (!keys.has(hash)) { keys.add(hash); stackByKey[hash] = buffStacks[hash]; }
         }
+        const enhancedKeys = enhancedEffectBuffKeys(get());
         return combineEffects([...keys]
-          .map((k) => (BUFF_DATABASE[k] ? resolveBuffEffects(BUFF_DATABASE[k], mode, activeWeapon, stackByKey[k]) : null))
+          .map((k) => (BUFF_DATABASE[k] ? resolveBuffEffects(BUFF_DATABASE[k], mode, activeWeapon, stackByKey[k], enhancedKeys.has(k)) : null))
           .filter((e): e is NonNullable<typeof e> => e !== null));
       },
 
@@ -744,6 +760,7 @@ export const useWeaponStore = create<WeaponState>()(
           }
         }
 
+        const enhancedKeys = enhancedEffectBuffKeys(get());
         let multiplicative = 1;
         let maxEmpowering  = 1;
         let maxDebuff      = 1;
@@ -753,7 +770,8 @@ export const useWeaponStore = create<WeaponState>()(
           if (!buff) continue;
           const stackIdx = hash in effectStackByKey ? effectStackByKey[hash] : buffStacks[hash];
           // PvP values, weapon-type / damage-type restrictions and per-ammo values are resolved here.
-          const mult = resolveBuffMultiplier(buff, mode, activeWeapon, stackIdx);
+          // An Enhanced perk can carry a bigger buff; a buff switched on by hand uses the base value.
+          const mult = resolveBuffMultiplier(buff, mode, activeWeapon, stackIdx, hash in effectStackByKey && enhancedKeys.has(hash));
           if (buff.stackType === 'multiplicative') {
             multiplicative *= mult;
           } else if (buff.stackType === 'empowering') {
