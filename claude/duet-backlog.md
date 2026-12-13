@@ -24,8 +24,9 @@ Mossy's sheet. Items marked **decision** need the owner.
 6. **No timing rows for Rockets, Swords and Heavy GLs (~360 weapons have no TTK/DPS).** The comparison shows
    147 GLs, 109 swords and 107 rockets with no lookup. The Heavy GL scalar row is wired up in PR #10 and
    waits on these rows. Needs a sourced table (Compendium or the WeaponStat Chart).
-7. **Adaptive AR and Aggressive HC crit damage disagree (decision).** Bungie 9.7.0 notes: 27.1 and 90.1.
-   WeaponStat Chart v2.1 in `weaponStats.json`: 27.21 and 90.30. Flagged in PR #10, nothing changed.
+7. **Exotics sharing the Adaptive AR and Aggressive HC rows.** The owner chose Bungie's 27.1 and 90.1
+   precision damage (PR #10, applied to the base frames only). Hard Light, Monte Carlo, Sturm and the Aggressive
+   Explosive Payload variant still use the sheet's 27.21 and 90.30. Needs a source saying they share the frame.
 8. **9.7.0 variants not updated.** Legacy PR-55 pulse and the Aggressive HC variants (Explosive / Timed
    Payload) still share pre-9.7.0 numbers; the notes only name the base frames. Needs a source per variant.
 9. **9.7.0 ADS falloff scalars.** High-Impact AR 1.7 to 1.6, Lightweight Pulse Legacy 1.6 to 1.7 (per the
