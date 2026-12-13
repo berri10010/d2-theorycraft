@@ -40,6 +40,15 @@ describe('shotgun reloads are shell by shell', () => {
     expect(r.sustainedDpsPvp).toBe(r.optimalDpsPvp);
   });
 
+  it('Lord of Wolves reloads its whole magazine at once (site owner, 2026-12-13)', () => {
+    const low = findWeapon((w) => w.name === 'Lord of Wolves');
+    const reload = low.baseStats['Reload'] ?? 50;
+    const r = calcDps(low.itemSubType, low.ammoType, low.intrinsicTrait?.name ?? null, low.itemTypeDisplayName,
+      reload, low.baseStats['Magazine'] ?? 5, 'Major / Elite', undefined, low.name)!;
+    expect(r.reloadMs).toBe(calcReloadTime('Shotgun', 2, reload));
+    expect(ammoFromStats(low, { Magazine: 5, Reload: reload })!.reloadSeconds).toBeCloseTo(calcReloadTime('Shotgun', 2, reload)! / 1000, 6);
+  });
+
   it('reload-aware TTK refills every shell', () => {
     const sg = findWeapon((w) => w.itemTypeDisplayName === 'Shotgun' && w.rarity === 'Legendary');
     const a = ammoFromStats(sg, { Magazine: 6, Reload: 50 })!;
