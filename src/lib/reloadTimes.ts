@@ -62,3 +62,38 @@ export function calcReloadTime(
 
   return Math.round(solveQuad(coeff, reloadStat, MAX_RELOAD_STAT[key] ?? 100) * 1000);
 }
+
+/**
+ * Shotguns load one shell per reload step, so for them the formula above gives the time for a
+ * single shell (0.47 s at 100 Reload, 1.25 s at 0), not for a whole magazine. Clarity's Dual Loader
+ * ("Reloading loads 1 additional round into the magazine at a time"), which rolls on every legendary
+ * shotgun frame, confirms the one-round step. Exotics with their own rows follow the same rule
+ * without a source of their own (see PR #12), except these, which load the whole magazine in one go
+ * (both per the site owner, 2026-12-13): Lord of Wolves reloads its entire magazine at once, and
+ * Conditional Finality loads both barrels in one reload.
+ */
+const WHOLE_MAGAZINE_SHOTGUNS = new Set(['Lord of Wolves', 'Conditional Finality']);
+
+/** True when calcReloadTime gives the time for one shell rather than a whole magazine. */
+export function reloadsShellByShell(itemTypeDisplayName: string, weaponName?: string | null): boolean {
+  return itemTypeDisplayName === 'Shotgun' && !(weaponName && WHOLE_MAGAZINE_SHOTGUNS.has(weaponName));
+}
+
+/**
+ * Time to refill an empty magazine, in milliseconds, or null if the weapon type has no formula.
+ * Shell-by-shell weapons take one shell's time per round of magazine; everything else is one reload.
+ * The start and end of a shell-by-shell reload are not modelled (no sourced number for them).
+ */
+export function calcFullReloadTime(
+  itemTypeDisplayName: string,
+  ammoType: number,
+  reloadStat: number,
+  magSize: number,
+  weaponName?: string | null,
+): number | null {
+  const perReload = calcReloadTime(itemTypeDisplayName, ammoType, reloadStat);
+  if (perReload === null) return null;
+  return reloadsShellByShell(itemTypeDisplayName, weaponName)
+    ? perReload * Math.max(1, Math.round(magSize))
+    : perReload;
+}

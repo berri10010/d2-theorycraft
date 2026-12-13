@@ -1,7 +1,7 @@
 // DPS calculation using weaponStats timing data and reloadTimes formulas.
 
 import { lookupWeaponStat, isChargeWeapon, isBurstWeapon, pveMultiplier } from './weaponStats';
-import { calcReloadTime } from './reloadTimes';
+import { calcFullReloadTime } from './reloadTimes';
 import rawCombatantScalars from '../data/combatantScalars.json';
 import { sheetSubType } from './subtypes';
 import { applyEffects, type WeaponEffects } from './weaponEffects';
@@ -17,6 +17,7 @@ export interface DpsResult {
   critDamage: number;
   /** Projectiles per trigger pull (>1 for burst/fusion/pellet shotgun). */
   burstSize: number;
+  /** Time to refill an empty magazine (for shotguns, every shell). */
   reloadMs: number | null;
   magSize: number;
   /** RPM derived from timing data. */
@@ -47,8 +48,9 @@ export function calcDps(
 
   const burstSize = entry.shotsPerBurst ?? 1;
   const pellets   = entry.pellets ?? 1; // projectiles per bullet (shotgun pellets, fusion bolts)
-  const reloadMs  = calcReloadTime(itemTypeDisplayName, ammoType, reloadStat);
   const magSize   = Math.max(1, Math.round(magStat));
+  // Shotguns reload shell by shell, so the sustained cycle pays for every shell, not just one.
+  const reloadMs  = calcFullReloadTime(itemTypeDisplayName, ammoType, reloadStat, magSize, weaponName);
 
   // ── Time per trigger pull (seconds) ────────────────────────────────────────
   let timePerShot_s: number;
@@ -89,7 +91,11 @@ export function calcDps(
 
   const totalDmg       = magSize * critPerTrigger;
   const reloadS        = reloadMs != null ? reloadMs / 1000 : 2.0;
-  const cycleTime_s    = magDuration_s + reloadS;
+  // After the last shot, the next mag's first shot waits for the reload, but it can't come sooner
+  // than the fire rate allows either (e.g. Conditional Finality reloads both shells faster than
+  // its shot interval). Charge weapons already pay a full charge for that first shot.
+  const afterLastShot_s = isChargeWeapon(entry) ? reloadS : Math.max(reloadS, timePerShot_s);
+  const cycleTime_s    = magDuration_s + afterLastShot_s;
   const sustainedDpsPvp = totalDmg / cycleTime_s;
   const sustainedDpsPve = sustainedDpsPvp * pveScalar;
 

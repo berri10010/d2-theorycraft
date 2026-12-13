@@ -10,7 +10,7 @@ import { useWeaponStore } from '../../store/useWeaponStore';
 import { interpolateStat, adsMultiplier } from '../../lib/math';
 import { getStatsForWeapon } from '../../lib/weaponStatMappings';
 import { calcHandlingTimes } from '../../lib/handlingTimes';
-import { calcReloadTime } from '../../lib/reloadTimes';
+import { calcReloadTime, calcFullReloadTime, reloadsShellByShell } from '../../lib/reloadTimes';
 import { calcBowPerfectDraw } from '../../lib/bowDrawWindow';
 
 const STAT_LABEL_MAP: Record<string, string> = {
@@ -262,6 +262,17 @@ export const StatDisplay: React.FC = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [calcStats, activeWeapon]);
 
+  // Shotguns load shell by shell: the formula gives one shell, so also show the whole magazine.
+  const fullReloadMs = useMemo(() => {
+    const weaponName = activeWeapon.baseName ?? activeWeapon.name;
+    if (!reloadsShellByShell(activeWeapon.itemTypeDisplayName, weaponName)) return null;
+    const stat = calcStats['Reload'] ?? activeWeapon.baseStats['Reload'] ?? null;
+    const mag  = calcStats['Magazine'] ?? activeWeapon.baseStats['Magazine'] ?? null;
+    if (stat === null || !mag) return null;
+    return calcFullReloadTime(activeWeapon.itemTypeDisplayName, activeWeapon.ammoType, stat, mag, weaponName);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calcStats, activeWeapon]);
+
   const bowPerfectDrawMs = useMemo(() => {
     if (activeWeapon.itemSubType !== 31) return null;
     const stat = calcStats['Stability'] ?? activeWeapon.baseStats['Stability'] ?? null;
@@ -329,7 +340,18 @@ export const StatDisplay: React.FC = () => {
               </div>
             );
           } else if (statName === 'Reload' && reloadMs != null) {
-            tooltipContent = (
+            tooltipContent = fullReloadMs != null ? (
+              <div className="flex flex-col gap-1">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-xs text-ink-3">Per shell</span>
+                  <span className="text-sm font-mono font-bold text-amber-400">{(reloadMs / 1000).toFixed(2)}s</span>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-xs text-ink-3">Empty to full</span>
+                  <span className="text-sm font-mono font-bold text-amber-400">{(fullReloadMs / 1000).toFixed(2)}s</span>
+                </div>
+              </div>
+            ) : (
               <div className="flex items-baseline gap-2">
                 <span className="text-xs text-ink-3">Reload time</span>
                 <span className="text-sm font-mono font-bold text-amber-400">{(reloadMs / 1000).toFixed(2)}s</span>
