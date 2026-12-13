@@ -272,7 +272,11 @@ interface WeaponState {
 
   // Computed
   getCalculatedStats:  () => StatMap;
-  getDamageMultiplier: () => number;
+  /**
+   * The shared damage multiplier (buffs, perks with their effect on, mod, surge, Weapons stat).
+   * Uses the current mode unless one is passed; the DPS panel asks for both PvP and PvE at once.
+   */
+  getDamageMultiplier: (forMode?: GameMode) => number;
   /** Timing / crit changes from active exotic-trait effects (Business Time, Silkbound Slayer, ...). */
   getWeaponEffects:    () => WeaponEffects;
 }
@@ -700,8 +704,9 @@ export const useWeaponStore = create<WeaponState>()(
           .filter((e): e is NonNullable<typeof e> => e !== null));
       },
 
-      getDamageMultiplier: () => {
-        const { activeWeapon, selectedPerks, activeEffects, activeBuffs, buffStacks, activeMod, surgeStacks, mode, weaponsStat, catalystActive } = get();
+      getDamageMultiplier: (forMode) => {
+        const { activeWeapon, selectedPerks, activeEffects, activeBuffs, buffStacks, activeMod, surgeStacks, weaponsStat, catalystActive } = get();
+        const mode = forMode ?? get().mode;
 
         const effectBuffEntries: Array<{ key: string; stackIndex: number }> = [];
          if (activeWeapon) {

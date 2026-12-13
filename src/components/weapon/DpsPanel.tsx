@@ -6,7 +6,8 @@ import statsMeta from '../../data/weaponStatsMeta.json';
 import React, { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useWeaponStore } from '../../store/useWeaponStore';
-import { calcDps, DpsResult } from '../../lib/dpsCalc';
+import type { DpsResult } from '../../lib/dpsCalc';
+import { calcRollDps } from '../../lib/rollDps';
 import { PVE_HEALTH_TIERS } from '../../lib/damageMath';
 import { getPlDeltaMultiplier, fmtPlDelta, DIFFICULTY_OPTIONS } from '../../lib/plDelta';
 
@@ -46,6 +47,7 @@ export function DpsPanel() {
     activeWeapon,
     getCalculatedStats,
     getWeaponEffects,
+    getDamageMultiplier,
     selectedPerks,
     masterworkStat,
     isCrafted,
@@ -53,6 +55,9 @@ export function DpsPanel() {
     armorMods,
     activeEffects,
     activeBuffs,
+    buffStacks,
+    surgeStacks,
+    weaponsStat,
     catalystActive,
     enemyTier, setEnemyTier, powerDelta, setPowerDelta, difficulty, setDifficulty,
   } = useWeaponStore(
@@ -60,6 +65,7 @@ export function DpsPanel() {
       activeWeapon:       s.activeWeapon,
       getCalculatedStats: s.getCalculatedStats,
       getWeaponEffects:   s.getWeaponEffects,
+      getDamageMultiplier: s.getDamageMultiplier,
       selectedPerks:      s.selectedPerks,
       masterworkStat:     s.masterworkStat,
       isCrafted:          s.isCrafted,
@@ -67,6 +73,9 @@ export function DpsPanel() {
       armorMods:          s.armorMods,
       activeEffects:      s.activeEffects,
       activeBuffs:        s.activeBuffs,
+      buffStacks:         s.buffStacks,
+      surgeStacks:        s.surgeStacks,
+      weaponsStat:        s.weaponsStat,
       catalystActive:     s.catalystActive,
       enemyTier:          s.enemyTier,
       setEnemyTier:       s.setEnemyTier,
@@ -82,23 +91,11 @@ export function DpsPanel() {
     activeWeapon, selectedPerks, masterworkStat, isCrafted, activeMod, armorMods, activeEffects, activeBuffs, catalystActive,
   ]);
 
-  const dps = useMemo<DpsResult | null>(() => {
-    if (!activeWeapon) return null;
-    const reloadStat = calcStats['Reload']   ?? activeWeapon.baseStats['Reload']   ?? 0;
-    const magStat    = calcStats['Magazine'] ?? activeWeapon.baseStats['Magazine'] ?? 1;
-    return calcDps(
-      activeWeapon.itemSubType,
-      activeWeapon.ammoType,
-      activeWeapon.intrinsicTrait?.name ?? null,
-      activeWeapon.itemTypeDisplayName,
-      reloadStat,
-      magStat,
-      enemyTier,
-      getWeaponEffects(),
-      activeWeapon.baseName ?? activeWeapon.name,
-    );
+  // Same damage multiplier as the TTK panel (buffs, perks with their effect on, mod, surge, Weapons stat).
+  const dps = useMemo<DpsResult | null>(
+    () => calcRollDps({ activeWeapon, enemyTier, getCalculatedStats, getDamageMultiplier, getWeaponEffects }, calcStats),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeWeapon, calcStats, selectedPerks, activeEffects, activeBuffs, enemyTier]);
+  [activeWeapon, calcStats, selectedPerks, activeEffects, activeBuffs, buffStacks, activeMod, surgeStacks, weaponsStat, catalystActive, enemyTier]);
 
   if (!activeWeapon) return null;
 
@@ -187,7 +184,7 @@ export function DpsPanel() {
       </div>
 
       <p className="text-2xs text-ink-4 text-center">
-        PvE uses the per-archetype scalar for the enemy chosen above. Optimal = continuous fire, no reloads.
+        PvE uses the per-archetype scalar for the enemy chosen above. DPS includes the same active buffs as TTK. Optimal = continuous fire, no reloads.
       </p>
       <EstimateNote weapon={activeWeapon} className="text-center" />
       <SourceNote className="text-center" label="Timing data" ids={['huwugo']} detail={statsMeta.sheetVersion || undefined} />
