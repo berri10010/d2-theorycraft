@@ -65,8 +65,10 @@ export function calcReloadTime(
 
 /**
  * Shotguns load one shell per reload step, so for them the formula above gives the time for a
- * single shell (0.47 s at 100 Reload, 1.25 s at 0), not for a whole magazine. Lord of Wolves
- * is the exception: it swaps a whole magazine.
+ * single shell (0.47 s at 100 Reload, 1.25 s at 0), not for a whole magazine. Clarity's Dual Loader
+ * ("Reloading loads 1 additional round into the magazine at a time"), which rolls on every legendary
+ * shotgun frame, confirms the one-round step. Exotics with their own rows follow the same rule
+ * without a source of their own (see PR #12). Lord of Wolves is the exception: it swaps a whole magazine.
  */
 const MAGAZINE_FED_SHOTGUNS = new Set(['Lord of Wolves']);
 
