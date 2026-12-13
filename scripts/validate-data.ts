@@ -17,6 +17,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { scalarKey } from '../src/lib/subtypes';
 
 // ── Load data files ──────────────────────────────────────────────────────────
 
@@ -53,7 +54,8 @@ const STAT_NAME_ALIASES: Record<string, string> = {
   'Fire Rate':     'RPM',
 };
 
-// Weapon subtypes with combatant scalars — must stay in sync with SUBTYPE_TO_TYPE.
+// Weapon subtypes with combatant scalars — the spreadsheet's numbering (see src/lib/subtypes.ts),
+// must stay in sync with SUBTYPE_TO_TYPE. Check [4] maps the real weapon data onto these keys.
 const KNOWN_SUBTYPES = new Set([6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 22, 24, 25, 29, 31, 33, 34, 35, 36, 37]);
 const EXPECTED_TIERS = new Set(['Minor', 'Major / Elite', 'Miniboss', 'Boss', 'Champion']);
 
@@ -147,6 +149,35 @@ for (const subtype of arcSubtypes) {
 
 if (missingArcEntries === 0) {
   console.log('  ✓ All archetypes.json subtypes have at least one archetype entry.');
+}
+
+// ── Check 4: real weapon data → combatant scalar rows ────────────────────────
+// Scalars are keyed by the spreadsheet's subtype numbers, weapons carry Bungie's. If the
+// mapping in src/lib/subtypes.ts drifts, a whole weapon class silently falls back to the
+// generic 3.0 scalar, so check every weapon type in the committed data resolves to a row.
+
+console.log('\n[4] public/data/weapons.json — every weapon type has combatant scalars');
+
+const weaponsFile = path.join(process.cwd(), 'public', 'data', 'weapons.json');
+if (!fs.existsSync(weaponsFile)) {
+  console.log('  (skipped — public/data/weapons.json not found)');
+} else {
+  const list = JSON.parse(fs.readFileSync(weaponsFile, 'utf-8')) as Array<{ itemSubType: number; ammoType: number; itemTypeDisplayName: string }>;
+  const seen = new Map<string, { label: string; count: number }>();
+  for (const w of list) {
+    const key = scalarKey(w.itemSubType, w.ammoType);
+    const cur = seen.get(key);
+    if (cur) cur.count++;
+    else seen.set(key, { label: `${w.itemTypeDisplayName} (subtype ${w.itemSubType}, ammo ${w.ammoType})`, count: 1 });
+  }
+  let uncovered = 0;
+  for (const [key, { label, count }] of seen) {
+    if (!combatantScalars[key]) {
+      error(`${count} weapon(s) like ${label} map to scalar row ${key}, which does not exist`);
+      uncovered++;
+    }
+  }
+  if (uncovered === 0) console.log(`  ✓ All ${list.length} weapons map to a combatant scalar row.`);
 }
 
 // ── Summary ──────────────────────────────────────────────────────────────────

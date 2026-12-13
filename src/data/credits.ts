@@ -201,6 +201,7 @@ export const DATA_FILE_CREDITS: Record<string, string[]> = {
   'public/data/exodle.json': ['bungie', 'dim'],
   'public/data/exodle-seasons.json': ['bungie', 'dim'],
   'public/data/perks.json': ['bungie', 'clarity'],
+  'src/data/bungieDamageOverrides.ts': ['bungie'],
   'src/data/catalystEffects.ts': ['clarity'],
   'public/data/mods.json': ['bungie'],
   'public/data/statgroups.json': ['bungie'],
