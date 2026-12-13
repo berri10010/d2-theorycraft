@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import Image from 'next/image';
 import { useShallow } from 'zustand/react/shallow';
 import { useWeaponStore } from '../../store/useWeaponStore';
-import { BUFF_DATABASE, buffForMode } from '../../lib/buffDatabase';
+import { BUFF_DATABASE, buffForMode, buffMultiplierLabel } from '../../lib/buffDatabase';
 import { TIER_CONFIG, PerkTier, getOfficialTier } from '../../lib/perkTierDatabase';
 import { useTierListStore } from '../../store/useTierListStore';
 import { useSiteSettings } from '../../store/useSiteSettings';
@@ -318,10 +318,7 @@ export const EffectsPanel: React.FC = () => {
                           <div className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                           <span className="text-xs text-amber-500 font-medium">
                             {buff.name}{' '}
-                            {isStackable && buff.stacks
-                              ? `×${buff.stacks[currentState - 1]?.multiplier.toFixed(2) ?? buff.multiplier.toFixed(2)}`
-                              : `×${buff.multiplier.toFixed(2)}`
-                            }{' '}active
+                            ×{buffMultiplierLabel(buff, isStackable && buff.stacks ? currentState - 1 : undefined)}{' '}active
                           </span>
                         </div>
                       )}
@@ -461,7 +458,7 @@ export const EffectsPanel: React.FC = () => {
                       <div className="flex items-center gap-1 mt-1.5">
                         <div className="w-1.5 h-1.5 rounded-full bg-green-400" />
                         <span className="text-xs text-green-500">
-                          Auto-activates {BUFF_DATABASE[buffKey].name} (x{buffForMode(BUFF_DATABASE[buffKey], mode).multiplier.toFixed(2)})
+                          Auto-activates {BUFF_DATABASE[buffKey].name} (x{buffMultiplierLabel(buffForMode(BUFF_DATABASE[buffKey], mode))})
                         </span>
                       </div>
                     )}
@@ -508,7 +505,7 @@ export const EffectsPanel: React.FC = () => {
                     <span className="text-xs text-ink-4 uppercase tracking-wide">Buff</span>
                   </div>
                   <span className="text-xs font-mono font-bold text-amber-400 shrink-0">
-                    x{buff.multiplier.toFixed(2)}
+                    x{buffMultiplierLabel(buff)}
                   </span>
                 </div>
                 <p className="text-xs text-ink-3 mt-1 leading-relaxed">{buff.description}</p>

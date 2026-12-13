@@ -52,6 +52,7 @@ export function DamageProfilePanel() {
     activeWeapon,
     getCalculatedStats,
     getDamageMultiplier,
+    getWeaponEffects,
     mode,
     // tracked only for memoisation — changes here must re-run the profile
     activeBuffs,
@@ -65,6 +66,7 @@ export function DamageProfilePanel() {
       activeWeapon:        s.activeWeapon,
       getCalculatedStats:  s.getCalculatedStats,
       getDamageMultiplier: s.getDamageMultiplier,
+      getWeaponEffects:    s.getWeaponEffects,
       mode:                s.mode,
       activeBuffs:         s.activeBuffs,
       activeMod:           s.activeMod,
@@ -82,6 +84,7 @@ export function DamageProfilePanel() {
       getCalculatedStats(),
       mode,
       getDamageMultiplier(),
+      getWeaponEffects(),
     );
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeWeapon, mode, activeBuffs, activeMod, surgeStacks, activeEffects, selectedPerks, catalystActive]);

@@ -118,6 +118,18 @@ export function getBuffMultiplier(buff: DamageBuff, stackIndex?: number): number
   return buff.stacks[Math.max(0, Math.min(idx, buff.stacks.length - 1))]?.multiplier ?? buff.multiplier;
 }
 
+/**
+ * The multiplier shown next to a buff, without the leading ×. A buff that only changes precision damage
+ * (Firing Line, Roadborn, ...) has a damage multiplier of 1, so it shows its crit multiplier instead.
+ */
+export function buffMultiplierLabel(buff: DamageBuff, stackIndex?: number): string {
+  const st = buff.stacks?.length ? buff.stacks[Math.max(0, Math.min(stackIndex ?? buff.stacks.length - 1, buff.stacks.length - 1))] : undefined;
+  const mult = st?.multiplier ?? buff.multiplier;
+  const crit = st?.critMultiplier ?? buff.critMultiplier;
+  if (mult === 1 && crit !== undefined && crit !== 1) return `${crit.toFixed(2)} precision`;
+  return mult.toFixed(2);
+}
+
 /** The buff as it behaves in a game mode: PvP overrides replace the PvE values. */
 export function buffForMode(buff: DamageBuff, mode: BuffMode): DamageBuff {
   return mode === 'pvp' && buff.pvp ? { ...buff, ...buff.pvp } : buff;

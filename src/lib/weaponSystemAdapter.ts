@@ -17,6 +17,7 @@
 import type { Weapon as D2Weapon, StatMap, GameMode } from '../types/weapon';
 import { getArchetype } from './archetypes';
 import { lookupWeaponStat } from './weaponStats';
+import type { WeaponEffects } from './weaponEffects';
 import {
   Weapon,
   WeaponFactory,
@@ -100,12 +101,13 @@ function resolveBaseDamage(
   weapon: D2Weapon,
   mode: GameMode,
   multiplier: number,
+  critMult = 1,
 ): number {
   // 1. Archetype table (subtypes 7, 11, 12, 22, 25, 31 are covered here)
   const archData = getArchetype(weapon.itemSubType, weapon.rpm);
   if (archData) {
     const crit = mode === 'pve' ? archData.pve.crit : archData.pvp.crit;
-    return crit * multiplier;
+    return crit * multiplier * critMult;
   }
 
   // 2. WeaponStats lookup (covers trace rifles when archetype table misses)
@@ -121,10 +123,10 @@ function resolveBaseDamage(
     const ticksPerSec = TRACE_SUBTYPES.has(weapon.itemSubType)
       ? Math.max(1, weapon.rpm / 60)
       : 1;
-    return entry.critDamage * ticksPerSec * pveScalar * multiplier;
+    return entry.critDamage * ticksPerSec * pveScalar * multiplier * critMult;
   }
 
-  // 3. Impact-stat proxy for rockets and swords
+  // 3. Impact-stat proxy for rockets and swords (no precision hits, so crit-only buffs don't apply)
   const impact     = st(weapon.baseStats, 'Impact', 50);
   const pveScalar  = mode === 'pve' ? 3.0 : 1.0;
 
@@ -310,18 +312,20 @@ function resolveWeaponTier(rarity: string | null): 'common' | 'rare' | 'legendar
  *
  * All stat-block values are derived from D2's 0-100 stat bars and scaled to
  * physically meaningful units.  The combat result reflects active perk/buff
- * multipliers via the `multiplier` parameter.
+ * multipliers via the `multiplier` parameter, plus precision-only buffs (Firing Line, Roadborn, ...)
+ * through `effects.critMult`, since the representative damage is a precision hit.
  */
 export function buildDamageProfile(
   d2Weapon: D2Weapon,
   calcStats: StatMap,
   mode: GameMode,
   multiplier: number,
+  effects?: Pick<WeaponEffects, 'critMult'>,
 ): DamageProfileResult | null {
   const archetype = detectArchetype(d2Weapon.itemSubType);
   if (!archetype) return null;
 
-  const baseDamage = resolveBaseDamage(d2Weapon, mode, multiplier);
+  const baseDamage = resolveBaseDamage(d2Weapon, mode, multiplier, effects?.critMult ?? 1);
   if (baseDamage <= 0) return null;
 
   const base = {
