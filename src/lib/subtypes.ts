@@ -16,3 +16,13 @@ const BUNGIE_TO_SHEET: Record<number, number> = { 18: 34, 23: 25, 25: 29 };
 export function sheetSubType(bungieSubType: number): number {
   return BUNGIE_TO_SHEET[bungieSubType] ?? bungieSubType;
 }
+
+/**
+ * Key into combatantScalars.json for a weapon. Heavy Grenade Launchers (Bungie subtype 23 with
+ * Heavy ammo) have their own row, 35, in MossyMax's scaling sheet; without this they would get
+ * the Special Grenade Launcher row (25).
+ */
+export function scalarKey(bungieSubType: number, ammoType?: number): string {
+  if (bungieSubType === 23 && ammoType === 3) return '35';
+  return String(sheetSubType(bungieSubType));
+}

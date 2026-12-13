@@ -108,6 +108,7 @@ const AMMO_TO_SLOT: Record<number, string> = { 1: 'p', 2: 's', 3: 'h' };
 function normalizeFrameName(bungieName: string): string {
   return bungieName
     .replace(/ Frame$/, '')           // "Adaptive Frame" → "Adaptive"
+    .replace(/ Glaive$/, '')          // "Aggressive Glaive" → "Aggressive"
     .replace(/^Rapid-Fire$/, 'Rapid Fire'); // hyphen → space
 }
 

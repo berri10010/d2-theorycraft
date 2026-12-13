@@ -22,7 +22,7 @@ import { applyEffects, type WeaponEffects } from './weaponEffects';
 import { GameMode } from '../types/weapon';
 import { lookupWeaponStat, isChargeWeapon, isBurstWeapon, pveMultiplier, WeaponStatEntry } from './weaponStats';
 import rawCombatantScalars from '../data/combatantScalars.json';
-import { sheetSubType } from './subtypes';
+import { scalarKey } from './subtypes';
 import { roundTo3 } from './math';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -67,8 +67,12 @@ export const PVE_HEALTH_TIERS: Record<string, number> = {
  */
 const COMBATANT_SCALARS = rawCombatantScalars as Record<string, Record<string, number>>;
 
-function getCombatantScalar(itemSubType: number, tier: string): number {
-  const entry = COMBATANT_SCALARS[String(sheetSubType(itemSubType))];
+/**
+ * PvE scalar for a weapon type and enemy tier. Shared with dpsCalc so TTK and DPS read one table.
+ * Pass ammoType so Heavy Grenade Launchers get their own row.
+ */
+export function getCombatantScalar(itemSubType: number, tier: string, ammoType?: number): number {
+  const entry = COMBATANT_SCALARS[scalarKey(itemSubType, ammoType)];
   return entry?.[tier] ?? PVE_DAMAGE_SCALAR;
 }
 
@@ -111,21 +115,25 @@ function fmtPattern(crits: number, bodies: number): string {
  *
  * Returns [totalShots, crits, bodies] or null if critDmg <= 0.
  */
-function findOptimalShots(
+const EPS = 1e-9;
+
+export function findOptimalShots(
   bodyDmg: number,
   critDmg: number,
   targetHp: number,
 ): [shots: number, crits: number, bodies: number] | null {
   if (critDmg <= 0) return null;
 
-  const minShots = Math.ceil(targetHp / critDmg);
+  // Tolerance guards against float noise: when HP is an exact multiple of the crit damage,
+  // hp / crit can land a hair above the integer and ceil() would report one shot too many.
+  const minShots = Math.ceil(targetHp / critDmg - EPS);
   let optimalCrits  = minShots;
   let optimalBodies = 0;
 
   for (let c = minShots; c >= 0; c--) {
     const b      = minShots - c;
     const damage = c * critDmg + b * bodyDmg;
-    if (damage >= targetHp) {
+    if (damage >= targetHp - EPS) {
       optimalCrits  = c;
       optimalBodies = b;
     } else {
@@ -336,7 +344,7 @@ export function calculateTTK(
   if (!base) return null;
   const entry = applyEffects(base, effects);
   const hp        = mode === 'pvp' ? pvpHp : (PVE_HEALTH_TIERS[enemyTier] ?? 336);
-  const pveScalar = mode === 'pve' ? getCombatantScalar(weapon.itemSubType, enemyTier) * pveMultiplier(base, enemyTier) : 1.0;
+  const pveScalar = mode === 'pve' ? getCombatantScalar(weapon.itemSubType, enemyTier, weapon.ammoType) * pveMultiplier(base, enemyTier) : 1.0;
   const result = calcTTKCore(entry, hp, multiplier, mode, pveScalar);
   return result ? withReloads(result, ammo) : null;
 }
@@ -384,7 +392,7 @@ export function calculateTTKCurve(
   const entry = applyEffects(base, effects);
 
   const hp        = mode === 'pvp' ? pvpHp : (PVE_HEALTH_TIERS[enemyTier] ?? 336);
-  const pveScalar = mode === 'pve' ? getCombatantScalar(weapon.itemSubType, enemyTier) * pveMultiplier(base, enemyTier) : 1.0;
+  const pveScalar = mode === 'pve' ? getCombatantScalar(weapon.itemSubType, enemyTier, weapon.ammoType) * pveMultiplier(base, enemyTier) : 1.0;
   const steps = 40;
   const result: TTKBreakpoint[] = [];
   const calc = getTtkCalculator(entry);

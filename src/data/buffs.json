@@ -123,7 +123,7 @@
     "category": "weapon_perk",
     "stackType": "multiplicative",
     "multiplier": 1.5,
-    "description": "×2 from a weapon kill of matching element (+15%). ×3 from an ability kill of matching element (+50%).",
+    "description": "×1 from a weapon kill (+15% for 7s). While ×1 or ×2 is active, a grenade or elemental melee kill matching the weapon's element grants ×2 (+50% for 10s).",
     "perkNames": [
       "Golden Tricorn",
       "Enhanced Golden Tricorn"
@@ -131,13 +131,13 @@
     "icon": null,
     "stacks": [
       {
-        "count": 2,
-        "label": "×2",
+        "count": 1,
+        "label": "×1",
         "multiplier": 1.15
       },
       {
-        "count": 3,
-        "label": "×3",
+        "count": 2,
+        "label": "×2",
         "multiplier": 1.5
       }
     ]
