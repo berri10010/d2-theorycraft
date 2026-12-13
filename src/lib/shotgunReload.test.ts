@@ -15,10 +15,13 @@ describe('shotgun reloads are shell by shell', () => {
     expect(calcFullReloadTime('Shotgun', 2, 50, 7)).toBe(7 * shell);
   });
 
-  it('magazine weapons and Lord of Wolves keep a single reload', () => {
+  it('magazine weapons, Lord of Wolves and Conditional Finality keep a single reload', () => {
     expect(calcFullReloadTime('Hand Cannon', 1, 50, 12)).toBe(calcReloadTime('Hand Cannon', 1, 50));
     expect(calcFullReloadTime('Shotgun', 2, 50, 5, 'Lord of Wolves')).toBe(calcReloadTime('Shotgun', 2, 50));
     expect(reloadsShellByShell('Shotgun', 'Lord of Wolves')).toBe(false);
+    // Loads both barrels in one reload (site owner, 2026-12-13).
+    expect(calcFullReloadTime('Shotgun', 2, 50, 2, 'Conditional Finality')).toBe(calcReloadTime('Shotgun', 2, 50));
+    expect(reloadsShellByShell('Shotgun', 'Conditional Finality')).toBe(false);
     expect(reloadsShellByShell('Shotgun')).toBe(true);
     expect(reloadsShellByShell('Auto Rifle')).toBe(false);
   });
@@ -27,6 +30,14 @@ describe('shotgun reloads are shell by shell', () => {
     const shotgun = calcDps(7, 2, 'Aggressive Frame', 'Shotgun', 50, 5)!;
     expect(shotgun.reloadMs).toBe(5 * calcReloadTime('Shotgun', 2, 50)!);
     expect(shotgun.sustainedDpsPvp).toBeLessThan(shotgun.optimalDpsPvp);
+  });
+
+  it('a reload quicker than the shot interval still waits for the fire rate (Conditional Finality)', () => {
+    const cf = findWeapon((w) => w.name === 'Conditional Finality');
+    const r = calcDps(cf.itemSubType, cf.ammoType, cf.intrinsicTrait?.name ?? null, cf.itemTypeDisplayName,
+      cf.baseStats['Reload'] ?? 50, cf.baseStats['Magazine'] ?? 2, 'Major / Elite', undefined, cf.name)!;
+    expect(r.reloadMs).toBe(calcReloadTime('Shotgun', 2, cf.baseStats['Reload'] ?? 50));
+    expect(r.sustainedDpsPvp).toBe(r.optimalDpsPvp);
   });
 
   it('reload-aware TTK refills every shell', () => {

@@ -68,13 +68,15 @@ export function calcReloadTime(
  * single shell (0.47 s at 100 Reload, 1.25 s at 0), not for a whole magazine. Clarity's Dual Loader
  * ("Reloading loads 1 additional round into the magazine at a time"), which rolls on every legendary
  * shotgun frame, confirms the one-round step. Exotics with their own rows follow the same rule
- * without a source of their own (see PR #12). Lord of Wolves is the exception: it swaps a whole magazine.
+ * without a source of their own (see PR #12), except these, which load the whole magazine in one go:
+ * Lord of Wolves swaps a magazine, and Conditional Finality loads both barrels in one reload
+ * (the site owner, 2026-12-13).
  */
-const MAGAZINE_FED_SHOTGUNS = new Set(['Lord of Wolves']);
+const WHOLE_MAGAZINE_SHOTGUNS = new Set(['Lord of Wolves', 'Conditional Finality']);
 
 /** True when calcReloadTime gives the time for one shell rather than a whole magazine. */
 export function reloadsShellByShell(itemTypeDisplayName: string, weaponName?: string | null): boolean {
-  return itemTypeDisplayName === 'Shotgun' && !(weaponName && MAGAZINE_FED_SHOTGUNS.has(weaponName));
+  return itemTypeDisplayName === 'Shotgun' && !(weaponName && WHOLE_MAGAZINE_SHOTGUNS.has(weaponName));
 }
 
 /**

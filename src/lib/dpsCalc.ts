@@ -91,7 +91,11 @@ export function calcDps(
 
   const totalDmg       = magSize * critPerTrigger;
   const reloadS        = reloadMs != null ? reloadMs / 1000 : 2.0;
-  const cycleTime_s    = magDuration_s + reloadS;
+  // After the last shot, the next mag's first shot waits for the reload, but it can't come sooner
+  // than the fire rate allows either (e.g. Conditional Finality reloads both shells faster than
+  // its shot interval). Charge weapons already pay a full charge for that first shot.
+  const afterLastShot_s = isChargeWeapon(entry) ? reloadS : Math.max(reloadS, timePerShot_s);
+  const cycleTime_s    = magDuration_s + afterLastShot_s;
   const sustainedDpsPvp = totalDmg / cycleTime_s;
   const sustainedDpsPve = sustainedDpsPvp * pveScalar;
 
