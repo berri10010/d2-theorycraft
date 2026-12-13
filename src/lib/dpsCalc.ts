@@ -40,6 +40,11 @@ export function calcDps(
   enemyTier = 'Major / Elite',
   effects?: WeaponEffects,
   weaponName?: string,
+  /**
+   * The shared damage multiplier for each mode (buffs such as Kill Clip and Radiant, mod, surge, Weapons stat),
+   * the same one the TTK panel uses. Scales the DPS rows; the per-trigger damage chips stay at base damage.
+   */
+  damageMult: { pvp: number; pve: number } = { pvp: 1, pve: 1 },
 ): DpsResult | null {
   const base = lookupWeaponStat(itemSubType, ammoType, intrinsicName, weaponName);
   if (!base) return null;
@@ -94,10 +99,10 @@ export function calcDps(
   const sustainedDpsPve = sustainedDpsPvp * pveScalar;
 
   return {
-    optimalDpsPvp:  Math.round(optimalDpsPvp),
-    sustainedDpsPvp: Math.round(sustainedDpsPvp),
-    optimalDpsPve:  Math.round(optimalDpsPve),
-    sustainedDpsPve: Math.round(sustainedDpsPve),
+    optimalDpsPvp:  Math.round(optimalDpsPvp * damageMult.pvp),
+    sustainedDpsPvp: Math.round(sustainedDpsPvp * damageMult.pvp),
+    optimalDpsPve:  Math.round(optimalDpsPve * damageMult.pve),
+    sustainedDpsPve: Math.round(sustainedDpsPve * damageMult.pve),
     bodyDamage:  Math.round(entry.bodyDamage  * burstSize * pellets * 100) / 100,
     critDamage:  Math.round(entry.critDamage  * burstSize * pellets * 100) / 100,
     burstSize,
