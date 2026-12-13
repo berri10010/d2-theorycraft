@@ -12,6 +12,7 @@
 import rawData from '../data/weaponStats.json';
 import { EXOTIC_PVE, COMPENDIUM_ROWS, EXOTIC_ROW_ALIASES } from '../data/compendium';
 import { sheetSubType } from './subtypes';
+import { BUNGIE_DAMAGE_OVERRIDES } from '../data/bungieDamageOverrides';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -114,8 +115,15 @@ function normalizeFrameName(bungieName: string): string {
 
 // ── Lookup index ──────────────────────────────────────────────────────────────
 
+/** weaponStats.json with Bungie's patch-note numbers applied where they disagree with the sheet. */
+const STAT_ROWS: WeaponStatEntry[] = (rawData as WeaponStatEntry[]).map((e) => {
+  const o = BUNGIE_DAMAGE_OVERRIDES[e.lookup];
+  if (!o) return e;
+  return { ...e, bodyDamage: o.bodyDamage ?? e.bodyDamage, critDamage: o.critDamage ?? e.critDamage };
+});
+
 const entryIndex = new Map<string, WeaponStatEntry>(
-  (rawData as WeaponStatEntry[]).map(e => [`${e.type}_${e.ammo}_${e.frame}`, e]),
+  STAT_ROWS.map(e => [`${e.type}_${e.ammo}_${e.frame}`, e]),
 );
 
 /**
@@ -130,7 +138,7 @@ const looseName = (s: string) => {
   return LOOSE_ALIASES[k] ?? k;
 };
 const nameIndex = new Map<string, WeaponStatEntry>(
-  (rawData as WeaponStatEntry[]).map(e => [`${e.type}_${e.ammo}_${looseName(e.frame)}`, e]),
+  STAT_ROWS.map(e => [`${e.type}_${e.ammo}_${looseName(e.frame)}`, e]),
 );
 
 /**
@@ -177,7 +185,7 @@ const fallbackByName = new Map(Object.entries(EXOTIC_FRAME_FALLBACK).map(([n, f]
 const pveBonusByName = new Map(Object.entries(EXOTIC_PVE).map(([n, b]) => [looseName(n), b]));
 const compendiumRowByName = new Map(Object.entries(COMPENDIUM_ROWS).map(([n, r]) => [looseName(n), { name: n, row: r }]));
 const aliasByName = new Map(Object.entries(EXOTIC_ROW_ALIASES).map(([n, lookup]) => [looseName(n), lookup]));
-const entryByLookup = new Map((rawData as WeaponStatEntry[]).map((e) => [e.lookup, e]));
+const entryByLookup = new Map(STAT_ROWS.map((e) => [e.lookup, e]));
 
 /** An entry with the weapon's own PvE bonus attached (the same object when it has none). Cached per weapon. */
 const bonusCache = new Map<string, WeaponStatEntry>();

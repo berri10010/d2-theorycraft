@@ -92,6 +92,20 @@ describe('9.7.0 archetype rows', () => {
   });
 });
 
+describe("Bungie's 9.7.0 precision damage wins over the sheet", () => {
+  it('Adaptive Auto Rifles crit for 27.1 and Aggressive Hand Cannons for 90.1', () => {
+    expect(lookupWeaponStat(6, 1, 'Adaptive Frame')?.critDamage).toBe(27.1);
+    expect(lookupWeaponStat(9, 1, 'Aggressive Frame')?.critDamage).toBe(90.1);
+    expect(getArchetype(6, 600)?.pvp.crit).toBe(27.1);
+    expect(getArchetype(9, 120)?.pvp.crit).toBe(90.1);
+  });
+  it('body damage and the exotics that share those frames keep the sheet values', () => {
+    expect(lookupWeaponStat(6, 1, 'Adaptive Frame')?.bodyDamage).toBe(15.5044);
+    expect(lookupWeaponStat(9, 1, 'Aggressive Frame')?.bodyDamage).toBe(48.734);
+    expect(lookupWeaponStat(9, 1, null, 'Sturm')?.critDamage).toBe(90.3012);
+  });
+});
+
 describe('Golden Tricorn stacks', () => {
   it('are labelled ×1 (+15%) and ×2 (+50%) as in Clarity', () => {
     const gt = (buffs as unknown as Record<string, { stacks?: Array<{ label: string; multiplier: number }> }>).golden_tricorn;
