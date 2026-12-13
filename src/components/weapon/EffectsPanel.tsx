@@ -8,6 +8,7 @@ import { BUFF_DATABASE, buffForMode } from '../../lib/buffDatabase';
 import { TIER_CONFIG, PerkTier, getOfficialTier } from '../../lib/perkTierDatabase';
 import { useTierListStore } from '../../store/useTierListStore';
 import { useSiteSettings } from '../../store/useSiteSettings';
+import { perkUsesEnhanced, buffForEnhanced } from '../../lib/enhancedPerk';
 import { useClarityPerks } from '../../lib/useClarityPerks';
 import { renderClarityDesc } from '../../lib/clarityRender';
 import { CollapsiblePanel } from '../ui/CollapsiblePanel';
@@ -21,8 +22,10 @@ import { EffectToggle, EffectStackSelector, StatModPills } from './EffectControl
 
 // ── Main component ────────────────────────────────────────────────────────────
 export const EffectsPanel: React.FC = () => {
-  const { activeWeapon, selectedPerks, activeBuffs, activeEffects, clearPerk, toggleBuff, setEffectState, mode } = useWeaponStore(
+  const { activeWeapon, selectedPerks, activeBuffs, activeEffects, clearPerk, toggleBuff, setEffectState, mode, isCrafted, isEnhanced } = useWeaponStore(
     useShallow((s) => ({
+      isCrafted:      s.isCrafted,
+      isEnhanced:     s.isEnhanced,
       activeWeapon:   s.activeWeapon,
       selectedPerks:  s.selectedPerks,
       activeBuffs:    s.activeBuffs,
@@ -51,6 +54,8 @@ export const EffectsPanel: React.FC = () => {
       icon: string;
       description: string;
       isEnhanced: boolean;
+      /** Whether the perk acts as its Enhanced version (picked directly, or the weapon is crafted / Enhanced). */
+      usesEnhanced: boolean;
       isConditional: boolean;
       buffKey: string | null;
       statModifiers: Array<{ statName: string; value: number }>;
@@ -82,6 +87,7 @@ export const EffectsPanel: React.FC = () => {
         columnName,
         perkHash,
         ...perk,
+        usesEnhanced: !!basePerk && perkUsesEnhanced(activeWeapon, basePerk, perkHash, isCrafted, isEnhanced),
         activation:  perk.activation  ?? null,
         activation2: perk.activation2 ?? null,
       });
@@ -92,11 +98,12 @@ export const EffectsPanel: React.FC = () => {
       columnName: INTRINSIC_COLUMN,
       perkHash: intrinsic.hash,
       ...intrinsic,
+      usesEnhanced: false,
       activation:  intrinsic.activation  ?? null,
       activation2: intrinsic.activation2 ?? null,
     });
     return entries;
-  }, [activeWeapon, selectedPerks]);
+  }, [activeWeapon, selectedPerks, isCrafted, isEnhanced]);
 
   // Memoize manual buff list — only changes when activeBuffs or perk entries change.
   const manualBuffEntries = useMemo(() => {
@@ -132,10 +139,10 @@ export const EffectsPanel: React.FC = () => {
               <p className="text-2xs font-semibold uppercase tracking-widest text-ink-4">
                 Conditional Effects
               </p>
-              {conditionalEntries.map(({ columnName, perkHash, name, icon, description, isEnhanced, buffKey, statModifiers, activation, activation2 }) => {
+              {conditionalEntries.map(({ columnName, perkHash, name, icon, description, isEnhanced, usesEnhanced, buffKey, statModifiers, activation, activation2 }) => {
                 const currentState = activeEffects[perkHash] ?? 0;
                 const isOn = currentState > 0;
-                const buff = buffKey && BUFF_DATABASE[buffKey] ? buffForMode(BUFF_DATABASE[buffKey], mode) : null;
+                const buff = buffKey && BUFF_DATABASE[buffKey] ? buffForMode(buffForEnhanced(BUFF_DATABASE[buffKey], usesEnhanced), mode) : null;
                 const isStackable = !!(buff?.stacks?.length);
                 return (
                   <div

@@ -93,6 +93,15 @@ export interface DamageBuff {
   pvp?: Partial<Pick<DamageBuff,
     'multiplier' | 'stacks' | 'ammoTypeMultipliers' | 'weaponTypeMultipliers' |
     'critMultiplier' | 'shotDelayMultiplier' | 'chargeMultiplier' | 'description'>>;
+  /**
+   * What differs when the linked perk is the Enhanced version (Enhanced Surrounded +47%, base +40%).
+   * Values here replace the base ones; `pvp` here is merged over the base `pvp`. Only set where a trusted
+   * source gives the Enhanced number: most Enhanced traits only change duration or stats, not damage.
+   */
+  enhanced?: Partial<Pick<DamageBuff,
+    'multiplier' | 'stacks' | 'ammoTypeMultipliers' | 'weaponTypeMultipliers' | 'critMultiplier' | 'description'>> & {
+    pvp?: DamageBuff['pvp'];
+  };
 }
 
 export const BUFF_DATABASE = buffData as Record<string, DamageBuff>;
@@ -123,6 +132,13 @@ export function buffForMode(buff: DamageBuff, mode: BuffMode): DamageBuff {
   return mode === 'pvp' && buff.pvp ? { ...buff, ...buff.pvp } : buff;
 }
 
+/** The buff as it behaves from an Enhanced perk: the `enhanced` values replace the base ones. */
+export function buffForEnhanced(buff: DamageBuff, enhanced: boolean): DamageBuff {
+  if (!enhanced || !buff.enhanced) return buff;
+  const { pvp, ...rest } = buff.enhanced;
+  return { ...buff, ...rest, pvp: pvp ? { ...buff.pvp, ...pvp } : buff.pvp };
+}
+
 /** The weapon fields a buff can be restricted by. */
 export interface BuffWeapon { itemTypeDisplayName?: string; damageType?: string; ammoType?: number }
 
@@ -145,8 +161,9 @@ export function resolveBuffMultiplier(
   mode: BuffMode,
   weapon: BuffWeapon | null | undefined,
   stackIndex?: number,
+  enhanced = false,
 ): number {
-  const b = buffForMode(buff, mode);
+  const b = buffForMode(buffForEnhanced(buff, enhanced), mode);
   if (!buffApplies(b, weapon)) return 1;
   if (b.ammoTypeMultipliers) return b.ammoTypeMultipliers[AMMO_SLOT[weapon?.ammoType ?? 1]] ?? b.multiplier;
   const byType = weapon?.itemTypeDisplayName ? b.weaponTypeMultipliers?.[weapon.itemTypeDisplayName] : undefined;
@@ -160,8 +177,9 @@ export function resolveBuffEffects(
   mode: BuffMode,
   weapon: BuffWeapon | null | undefined,
   stackIndex?: number,
+  enhanced = false,
 ): Pick<DamageBuff, 'critMultiplier' | 'shotDelayMultiplier' | 'chargeMultiplier'> {
-  const b = buffForMode(buff, mode);
+  const b = buffForMode(buffForEnhanced(buff, enhanced), mode);
   if (!buffApplies(b, weapon)) return {};
   const st = b.stacks?.length ? b.stacks[Math.max(0, Math.min(stackIndex ?? b.stacks.length - 1, b.stacks.length - 1))] : undefined;
   return {
